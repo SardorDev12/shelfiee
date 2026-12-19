@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Session, User } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, type Session, type User } from '@supabase/supabase-js';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { supabase } from '@/lib/supabase';
+import { readStoredSession, supabase } from '@/lib/supabase';
 import type { Profile } from '@/types/database';
 
 type AuthValue = {
@@ -29,6 +29,10 @@ const AuthContext = createContext<AuthValue | null>(null);
 // the saved copy is used straight away and refreshed in the background. Per
 // user, so signing in as someone else can never show the previous person's.
 const PROFILE_CACHE_PREFIX = 'home-library.profile.';
+
+// Renewing an expired sign-in token is a network request that can take a minute on a weak
+// connection. After this long the app opens from the saved sign-in and profile instead of waiting.
+const SLOW_START_MS = 2500;
 
 async function readCachedProfile(userId: string): Promise<Profile | null> {
   try {
@@ -112,13 +116,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let settled = false;
+    let openedEarly = false;
+
+    // Slow start: nothing answered within a few seconds, so open from the saved sign-in and
+    // profile. The real answer replaces them when it arrives.
+    const slowTimer = setTimeout(async () => {
+      const stored = await readStoredSession();
+      if (!active || settled || !stored) return;
+      const cached = await readCachedProfile(stored.user.id);
+      if (!active || settled || !cached) return;
+      openedEarly = true;
+      setSession(stored);
+      setProfile(cached);
+      setInitializing(false);
+    }, SLOW_START_MS);
 
     supabase.auth
       .getSession()
-      .then(async ({ data }) => {
+      .then(async ({ data, error }) => {
+        settled = true;
+        clearTimeout(slowTimer);
         if (!active) return;
-        setSession(data.session);
-        const userId = data.session?.user.id;
+
+        // No connection (or the request timed out) while renewing: that says nothing about being
+        // signed out, so keep using the saved sign-in instead of sending the person to the login screen.
+        let current = data.session;
+        if (!current && isAuthRetryableFetchError(error)) {
+          current = openedEarly ? null : await readStoredSession();
+          if (openedEarly) return;
+        }
+
+        setSession(current);
+        const userId = current?.user.id;
         const cached = userId ? await readCachedProfile(userId) : null;
         if (!active) return;
         if (cached) {
@@ -131,6 +161,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       })
       .finally(() => {
+        settled = true;
+        clearTimeout(slowTimer);
         if (active) setInitializing(false);
       });
 
@@ -152,6 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false;
+      clearTimeout(slowTimer);
       subscription.subscription.unsubscribe();
     };
   }, [loadProfile]);

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
@@ -107,3 +107,30 @@ export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKe
     detectSessionInUrl: Platform.OS === 'web',
   },
 });
+
+/** The saved sign-in, if the stored text holds a usable one: a signed-in user and a way to renew it. */
+export function parseStoredSession(raw: string | null): Session | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<Session> | null;
+    return parsed && parsed.user?.id && parsed.refresh_token ? (parsed as Session) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The sign-in saved on this device, read straight from storage with no network.
+ * Used to open the app at once when renewing an expired token is slow; it can be
+ * expired, and supabase-js renews it (and tells us) as soon as it can.
+ */
+export async function readStoredSession(): Promise<Session | null> {
+  try {
+    // The key supabase-js itself uses (it is derived from the project address).
+    const key = (supabase.auth as unknown as { storageKey: string }).storageKey;
+    const raw = Platform.OS === 'web' ? window.localStorage.getItem(key) : await secureStorage.getItem(key);
+    return parseStoredSession(raw);
+  } catch {
+    return null;
+  }
+}
