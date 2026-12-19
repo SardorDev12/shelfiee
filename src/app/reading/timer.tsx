@@ -18,7 +18,10 @@ import {
   clearSession,
   elapsedSeconds,
   finishEarly,
+  goalRemainingSeconds,
+  goalSeconds,
   markLogged,
+  overtimeSeconds,
   pauseSession,
   remainingSeconds,
   resumeSession,
@@ -72,6 +75,11 @@ export default function ReadingTimerScreen() {
   const remaining = session ? remainingSeconds(session, now) : 0;
   const elapsed = session ? elapsedSeconds(session, now) : 0;
   const done = Boolean(session) && remaining === 0;
+  // The ring is the 30-minute goal. Past it the session keeps counting up until the reader finishes it.
+  const goal = session ? goalSeconds(session) : SESSION_SECONDS;
+  const goalLeft = session ? goalRemainingSeconds(session, now) : 0;
+  const over = session ? overtimeSeconds(session, now) : 0;
+  const inOvertime = Boolean(session) && !done && elapsed >= goal;
 
   const hadSession = useRef(false);
 
@@ -107,6 +115,27 @@ export default function ReadingTimerScreen() {
       // No haptics on this device.
     }
   }, [session, done]);
+
+  // The moment the goal is reached: a short buzz and a note. Only when it happens in front of the
+  // reader (not when the screen is opened long after), and never in a session read with friends.
+  const [goalNote, setGoalNote] = useState(false);
+  const goalBuzzed = useRef(false);
+  useEffect(() => {
+    if (!session || done || session.coSessionId || goalBuzzed.current) return;
+    if (session.pausedAt !== null || elapsed < goal || elapsed - goal > 10) return;
+    goalBuzzed.current = true;
+    setGoalNote(true);
+    try {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch {
+      // No haptics on this device.
+    }
+  }, [session, done, elapsed, goal]);
+  useEffect(() => {
+    if (!goalNote) return;
+    const timer = setTimeout(() => setGoalNote(false), 4000);
+    return () => clearTimeout(timer);
+  }, [goalNote]);
 
   function confirmQuit() {
     void confirmDialog({
@@ -160,24 +189,40 @@ export default function ReadingTimerScreen() {
   }
 
   if (done) {
-    return <DoneView entryTitle={entry?.title} minutes={Math.max(1, Math.round(session.durationSec / 60))} entry={entry} />;
+    return <DoneView minutes={Math.max(1, Math.round(session.durationSec / 60))} entry={entry} />;
   }
 
   const ringSize = Math.min(width - 72, 320);
   const paused = session.pausedAt !== null;
+  const gold = paused || inOvertime;
+  const clockSize = Math.round(ringSize * 0.23);
 
   return (
     <View style={[styles.fill, { backgroundColor: C.background, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
       <TimerTop entry={entry} onClose={confirmQuit} />
 
+      {goalNote ? (
+        <View pointerEvents="none" style={[styles.goalNote, { top: insets.top + 76, backgroundColor: C.primary }]}>
+          <Text variant="label" style={{ color: C.textInverted, fontWeight: '700' }}>
+            {t('reading.timer.goalReached')}
+          </Text>
+        </View>
+      ) : null}
+
       <View style={styles.middle}>
-        <ProgressRing size={ringSize} progress={elapsed / session.durationSec} color={paused ? C.accent : C.primary} trackColor={C.borderStrong} thickness={14} segments={120}>
-          <Text style={{ fontSize: Math.round(ringSize * 0.23), lineHeight: Math.round(ringSize * 0.27), fontWeight: '800', letterSpacing: -1, color: C.text, fontVariant: ['tabular-nums'] }}>
-            {clock(remaining)}
+        <ProgressRing size={ringSize} progress={Math.min(1, elapsed / goal)} color={gold ? C.accent : C.primary} trackColor={C.borderStrong} thickness={14} segments={120}>
+          <Text style={{ fontSize: clockSize, lineHeight: Math.round(ringSize * 0.27), fontWeight: '800', letterSpacing: -1, color: C.text, fontVariant: ['tabular-nums'] }}>
+            {clock(inOvertime ? goal : goalLeft)}
           </Text>
-          <Text variant="body" style={{ color: C.textMuted }}>
-            {paused ? t('reading.timer.paused') : t('reading.timer.remaining')}
-          </Text>
+          {inOvertime ? (
+            <Text style={{ fontSize: Math.round(ringSize * 0.11), lineHeight: Math.round(ringSize * 0.14), fontWeight: '800', color: C.accent, fontVariant: ['tabular-nums'], marginTop: 4 }}>
+              {`+${clock(over)}`}
+            </Text>
+          ) : (
+            <Text variant="body" style={{ color: C.textMuted }}>
+              {paused ? t('reading.timer.paused') : t('reading.timer.remaining')}
+            </Text>
+          )}
         </ProgressRing>
 
         {paused ? (
@@ -189,9 +234,11 @@ export default function ReadingTimerScreen() {
           </View>
         ) : null}
 
-        <Text variant="body" style={{ color: C.textMuted, textAlign: 'center', marginTop: paused ? 16 : 28, paddingHorizontal: 32 }}>
-          {t('reading.timer.hint')}
-        </Text>
+        {inOvertime ? null : (
+          <Text variant="body" style={{ color: C.textMuted, textAlign: 'center', marginTop: paused ? 16 : 28, paddingHorizontal: 32 }}>
+            {t('reading.timer.hint')}
+          </Text>
+        )}
         {session.coSessionId ? <CoMembersRow sessionId={session.coSessionId} /> : null}
       </View>
 
@@ -302,8 +349,8 @@ function TimerAction({
   );
 }
 
-/** Time is up: ask for the page reached and show what today added up to. */
-function DoneView({ entry, entryTitle, minutes }: { entry: import('@/types/database').LibraryEntry | null; entryTitle?: string; minutes: number }) {
+/** The session is over: the first thing is the page the reader reached, with the keyboard already open. */
+function DoneView({ entry, minutes }: { entry: import('@/types/database').LibraryEntry | null; minutes: number }) {
   const { t } = useI18n();
   const { colors: C } = useTheme();
   const insets = useSafeAreaInsets();
@@ -317,7 +364,6 @@ function DoneView({ entry, entryTitle, minutes }: { entry: import('@/types/datab
 
   const page = Math.max(0, Math.floor(Number(pageText) || 0));
   const clamped = total ? Math.min(page, total) : page;
-  const pagesRead = Math.max(0, clamped - startPage);
 
   function bump(by: number) {
     const next = Math.max(0, (Number(pageText) || startPage) + by);
@@ -343,6 +389,7 @@ function DoneView({ entry, entryTitle, minutes }: { entry: import('@/types/datab
   const goal = useDailyGoal();
   const today = minutesToday(log);
   const percent = total ? Math.min(100, Math.round((clamped / total) * 100)) : null;
+  const goalPercent = goal > 0 ? Math.min(100, Math.round((today / goal) * 100)) : 0;
 
   return (
     <ScrollView
@@ -352,63 +399,35 @@ function DoneView({ entry, entryTitle, minutes }: { entry: import('@/types/datab
     >
       <View style={styles.doneColumn}>
         <View style={{ alignItems: 'center', gap: 6 }}>
-          <ProgressRing size={132} progress={goal > 0 ? today / goal : 0} color={C.primary} trackColor={C.borderStrong} thickness={11} segments={90}>
-            <Text style={{ fontSize: 30, lineHeight: 34, fontWeight: '800', color: C.text, fontVariant: ['tabular-nums'] }}>
-              {today}
-              <Text style={{ fontSize: 15, fontWeight: '600', color: C.textMuted }}> / {goal}</Text>
-            </Text>
-            <Text variant="caption" style={{ color: C.textMuted }}>
-              {t('reading.timer.ringToday')}
-            </Text>
-          </ProgressRing>
-          <Text variant="title" style={{ color: C.text, textAlign: 'center', marginTop: 12 }}>
-            {t('reading.timer.doneTitle', { minutes })}
+          <Text variant="label" style={{ color: C.textMuted }}>
+            {t('reading.timer.doneMinutes', { minutes })}
           </Text>
-          <Text variant="body" style={{ color: C.textMuted, textAlign: 'center' }}>
-            {t('reading.timer.doneSub')}
+          <Text variant="title" style={{ color: C.text, textAlign: 'center' }}>
+            {t('reading.timer.pageQuestion')}
           </Text>
-          {entry ? (
-            <View style={[styles.bookChip, { backgroundColor: C.surfaceRaised, borderColor: C.border }]}>
-              <BookCover uri={entry.cover_url} title={entry.title} authors={entry.authors} width={18} radius={3} />
-              <Text variant="label" numberOfLines={1} style={{ color: C.text, maxWidth: 220 }}>
-                {entryTitle ?? entry.title}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-
-        <View style={styles.statRow}>
-          <StatTile label={t('reading.timer.statSession')} value={t('reading.timer.minShort', { count: minutes })} />
-          <StatTile label={t('reading.timer.statToday')} value={t('reading.timer.minShort', { count: today })} />
-          <StatTile label={t('reading.timer.statStreak')} value={streak > 0 ? `🔥 ${t('reading.timer.streakDays', { count: streak })}` : '–'} hot={streak > 0} />
         </View>
 
         <View style={[styles.pagePanel, { backgroundColor: C.surfaceRaised, borderColor: C.border }]}>
-          <Text variant="caption" style={{ color: C.textMuted, fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase' }}>
-            {t('reading.timer.pageLabel')}
-          </Text>
-          <View style={styles.stepper}>
-            <StepButton label="−" onPress={() => bump(-1)} />
-            <View style={{ alignItems: 'center', flex: 1 }}>
-              <TextInput
-                value={pageText}
-                onChangeText={(value) => setPageText(value.replace(/[^0-9]/g, ''))}
-                keyboardType="number-pad"
-                inputMode="numeric"
-                maxLength={total ? String(total).length : 5}
-                returnKeyType="done"
-                selectTextOnFocus
-                accessibilityLabel={t('reading.timer.pageLabel')}
-                style={[styles.pageInput, { color: C.text }]}
-              />
-              <Text variant="caption" style={{ color: C.textMuted }}>
-                {total ? `${t('book.currentPageHint', { total })}${percent !== null ? ` · ${percent}%` : ''}` : ' '}
-              </Text>
-            </View>
-            <StepButton label="+" onPress={() => bump(1)} />
+          <View style={[styles.pageField, { borderColor: C.primary, backgroundColor: C.background }]}>
+            <TextInput
+              value={pageText}
+              onChangeText={(value) => setPageText(value.replace(/[^0-9]/g, ''))}
+              keyboardType="number-pad"
+              inputMode="numeric"
+              maxLength={total ? String(total).length : 5}
+              returnKeyType="done"
+              onSubmitEditing={() => void save()}
+              autoFocus
+              selectTextOnFocus
+              accessibilityLabel={t('reading.timer.pageQuestion')}
+              style={[styles.pageInput, { color: C.text }]}
+            />
           </View>
+          <Text variant="caption" style={{ color: C.textMuted, textAlign: 'center' }}>
+            {total ? `${t('book.currentPageHint', { total })}${percent !== null ? ` · ${percent}%` : ''}` : ' '}
+          </Text>
           {percent !== null ? (
-            <View style={[styles.track, { backgroundColor: C.borderStrong }]}>
+            <View style={[styles.track, { backgroundColor: C.surfaceSunken }]}>
               <View style={{ height: '100%', width: `${percent}%`, backgroundColor: C.primary, borderRadius: 99 }} />
             </View>
           ) : null}
@@ -426,10 +445,13 @@ function DoneView({ entry, entryTitle, minutes }: { entry: import('@/types/datab
               </Pressable>
             ))}
           </View>
-          <Text variant="caption" style={{ color: C.primary, fontWeight: '700', textAlign: 'center' }}>
-            {t('reading.timer.pagesThis', { pages: pagesRead })}
-          </Text>
         </View>
+
+        <Text variant="caption" style={{ color: C.textMuted, textAlign: 'center' }}>
+          {[t('reading.timer.todayMinutes', { count: today }), t('reading.timer.todayGoal', { percent: goalPercent }), streak > 0 ? t('reading.timer.streakShort', { count: streak }) : null]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
 
         {error ? (
           <Text variant="caption" style={{ color: C.danger }}>
@@ -450,52 +472,21 @@ function DoneView({ entry, entryTitle, minutes }: { entry: import('@/types/datab
   );
 }
 
-function StatTile({ label, value, hot = false }: { label: string; value: string; hot?: boolean }) {
-  const { colors: C } = useTheme();
-  return (
-    <View style={[styles.statTile, hot ? { backgroundColor: C.accentSoft, borderColor: 'transparent' } : { backgroundColor: C.surfaceRaised, borderColor: C.border }]}>
-      <Text variant="caption" style={{ color: hot ? C.accent : C.textMuted }}>
-        {label}
-      </Text>
-      <Text variant="bodyStrong" numberOfLines={1} style={{ color: hot ? C.accent : C.text, fontSize: 17, fontVariant: ['tabular-nums'] }}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-function StepButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const { colors: C } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => [styles.stepButton, { backgroundColor: C.background, borderColor: C.border }, pressed && { opacity: 0.6 }]}
-    >
-      <Text style={{ fontSize: 24, lineHeight: 28, color: C.text }}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, width: '100%', maxWidth: 500, alignSelf: 'center' },
   pillWrap: { flex: 1, alignItems: 'center', minWidth: 0 },
   closeButton: { width: 40, height: 40, borderRadius: 20, borderWidth: 0, alignItems: 'center', justifyContent: 'center' },
+  goalNote: { position: 'absolute', alignSelf: 'center', borderRadius: 99, paddingVertical: 8, paddingHorizontal: 16, zIndex: 5 },
   pausedBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 99, paddingVertical: 5, paddingHorizontal: 12, marginTop: 16 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 99, paddingVertical: 6, paddingLeft: 8, paddingRight: 14 },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, width: '100%', maxWidth: 500, alignSelf: 'center' },
   action: { flexBasis: 0, minWidth: 0, height: 56, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   doneColumn: { width: '100%', maxWidth: 460, gap: 20 },
-  bookChip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 99, paddingVertical: 5, paddingLeft: 6, paddingRight: 12, marginTop: 6 },
-  statRow: { flexDirection: 'row', gap: 10 },
-  statTile: { flex: 1, borderWidth: 1, borderRadius: 16, padding: 12, gap: 2 },
   pagePanel: { borderWidth: 1, borderRadius: 20, padding: 18, gap: 14 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  stepButton: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  pageInput: { fontSize: 44, lineHeight: 50, fontWeight: '800', letterSpacing: -1, textAlign: 'center', minWidth: 120, padding: 0, fontVariant: ['tabular-nums'] },
+  pageField: { borderWidth: 2, borderRadius: 16, paddingVertical: 12, alignItems: 'center' },
+  pageInput: { fontSize: 52, lineHeight: 58, fontWeight: '800', letterSpacing: -1, textAlign: 'center', minWidth: 140, padding: 0, fontVariant: ['tabular-nums'] },
   track: { height: 8, borderRadius: 99, overflow: 'hidden' },
   chips: { flexDirection: 'row', gap: 8 },
   chip: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 99 },

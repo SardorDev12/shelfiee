@@ -20,7 +20,7 @@ import { useMinutesLog } from '@/features/reading/readingMinutes';
 import { useDailyGoal, setDailyGoal } from '@/features/reading/readingGoal';
 import { minutesToday } from '@/features/reading/readingMinutesCalc';
 import { useStreak } from '@/features/reading/useStreak';
-import { remainingSeconds, useNow, useReadingSession } from '@/features/reading/readingTimer';
+import { goalRemainingSeconds, overtimeSeconds, useNow, useReadingSession } from '@/features/reading/readingTimer';
 import { formatAuthors } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { useLibrary } from '@/lib/queries/library';
@@ -571,13 +571,16 @@ function ReadButton({ entry }: { entry: LibraryEntry }) {
   const router = useRouter();
   const session = useReadingSession();
   const now = useNow(1000);
-  const left = session ? remainingSeconds(session, now) : 0;
-  const time = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+  const clockText = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  // Before the goal the time left; after it the extra time read, like the timer screen.
+  const left = session ? goalRemainingSeconds(session, now) : 0;
+  const over = session ? overtimeSeconds(session, now) : 0;
+  const time = left > 0 ? clockText(left) : `+${clockText(over)}`;
 
   return (
     <PillAction
       icon="timer-outline"
-      label={session ? `${t('reading.actionRead')} · ${left > 0 ? time : '✓'}` : t('reading.actionRead')}
+      label={session ? `${t('reading.actionRead')} · ${time}` : t('reading.actionRead')}
       accessibilityLabel={session ? t('reading.timer.banner', { time }) : t('reading.timer.start')}
       onPress={() => router.push(session ? '/reading/timer' : { pathname: '/reading/timer', params: { entryId: entry.id } })}
     />

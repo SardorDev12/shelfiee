@@ -20,7 +20,13 @@ export type ReadingSession = {
   coSessionId?: string;
 };
 
+/** The reading goal of one session: the ring fills and the reader is congratulated at this point. */
 export const SESSION_SECONDS = 30 * 60;
+/**
+ * A session keeps counting past its goal until the reader finishes it, but one session never
+ * runs longer than this: a timer that was forgotten cannot add hours that were not read.
+ */
+export const MAX_SESSION_SECONDS = 3 * 60 * 60;
 const STORAGE_KEY = 'reading.session';
 
 let session: ReadingSession | null = null;
@@ -90,7 +96,7 @@ AsyncStorage.getItem(STORAGE_KEY)
 
 export function startSession(
   entryId: string,
-  durationSec: number = SESSION_SECONDS,
+  durationSec: number = MAX_SESSION_SECONDS,
   now: number = Date.now(),
   coSessionId?: string
 ) {
@@ -146,6 +152,24 @@ export function elapsedSeconds(s: ReadingSession, now: number = Date.now()): num
   const end = s.pausedAt ?? now;
   const ms = Math.max(0, end - s.startedAt - s.pausedMs);
   return Math.min(s.durationSec, Math.floor(ms / 1000));
+}
+
+/**
+ * The goal of a session: 30 minutes, or its whole length when that is shorter (a session read
+ * together with friends has a fixed length, and one that has been finished is as long as it ran).
+ */
+export function goalSeconds(s: ReadingSession): number {
+  return Math.min(s.durationSec, SESSION_SECONDS);
+}
+
+/** Seconds left until the goal, 0 once it is reached. */
+export function goalRemainingSeconds(s: ReadingSession, now: number = Date.now()): number {
+  return Math.max(0, goalSeconds(s) - elapsedSeconds(s, now));
+}
+
+/** Seconds read beyond the goal. */
+export function overtimeSeconds(s: ReadingSession, now: number = Date.now()): number {
+  return Math.max(0, elapsedSeconds(s, now) - goalSeconds(s));
 }
 
 export function remainingSeconds(s: ReadingSession, now: number = Date.now()): number {
