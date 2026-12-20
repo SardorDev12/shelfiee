@@ -16,6 +16,9 @@ export type BookFilter = 'all' | 'no_cover' | 'no_authors';
 export type BookSort = 'title' | 'title_desc' | 'newest' | 'oldest' | 'year_desc' | 'year_asc';
 export type AuditSort = 'newest' | 'oldest';
 
+/** One row per campaign tag; ref is null for accounts that came without one. */
+export type SignupSource = { ref: string | null; signups: number; first_at: string; last_at: string };
+
 export type AdminStats = {
   total_users: number;
   total_books: number;
@@ -189,6 +192,8 @@ export const adminApi = {
   setBan: (userId: string, banned: boolean) =>
     invokeAdminUsers<{ ok: true }>({ action: 'set_ban', user_id: userId, banned }),
   deleteUser: (userId: string) => invokeAdminUsers<{ ok: true }>({ action: 'delete_user', user_id: userId }),
+
+  listSignupSources: (since: string | null) => rpc<SignupSource[]>('admin_signup_sources', { p_since: since }),
 
   listAuditLog: (action: string | null = null, sort: AuditSort = 'newest', limit = 100, offset = 0) =>
     rpc<AdminAction[]>('admin_list_audit_log', { p_limit: limit, p_offset: offset, p_action: action, p_sort: sort }),

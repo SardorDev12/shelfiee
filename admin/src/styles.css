@@ -188,3 +188,12 @@ td.c, th.c { width: 36px; padding-right: 0; }
   .search { min-width: 0; margin-left: 0; flex: 1; }
   .bulk.on { left: 50%; width: calc(100vw - 32px); }
 }
+
+/* Sign-up sources */
+th.r, td.r { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr.plain { cursor: default; }
+.tag { font: 600 13px ui-monospace, Menlo, monospace; background: var(--sunk); border-radius: 6px; padding: 2px 8px; }
+.share { display: grid; grid-template-columns: 1fr 44px; gap: 10px; align-items: center; min-width: 160px; }
+tr.none td { color: var(--mut); }
+tr.none .bar i { background: var(--line); }
+.urlbox { flex: 1; min-width: 240px; font: 13px ui-monospace, Menlo, monospace; background: var(--sunk); border-radius: 9px; padding: 9px 12px; overflow-wrap: anywhere; }

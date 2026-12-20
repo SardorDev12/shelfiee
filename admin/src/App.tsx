@@ -10,6 +10,7 @@ import { useIdleSignOut } from './lib/useIdleSignOut';
 import { AuditLogPage } from './pages/AuditLogPage';
 import { BooksPage, type BookOwner } from './pages/BooksPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { SourcesPage } from './pages/SourcesPage';
 import { ListingsPage } from './pages/ListingsPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { UsersPage } from './pages/UsersPage';
@@ -22,6 +23,7 @@ const NAV: { group: string | null; items: { id: Section; icon: string }[] }[] = 
   { group: 'MODERATION', items: [{ id: 'reports', icon: '⚑' }, { id: 'listings', icon: '▤' }] },
   { group: 'CATALOG', items: [{ id: 'books', icon: '❏' }] },
   { group: 'PEOPLE', items: [{ id: 'users', icon: '☺' }] },
+  { group: 'GROWTH', items: [{ id: 'sources', icon: '↗' }] },
   { group: 'SYSTEM', items: [{ id: 'audit', icon: '☰' }] },
 ];
 
@@ -178,6 +180,7 @@ export function App() {
               }}
             />
           ) : null}
+          {section === 'sources' ? <SourcesPage /> : null}
           {section === 'audit' ? <AuditLogPage /> : null}
         </div>
       </div>

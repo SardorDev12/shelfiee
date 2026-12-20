@@ -5,7 +5,7 @@ import { displayEmail } from '../lib/format';
 import { useDebounced } from '../lib/useAsync';
 import { Modal } from './ui';
 
-export type Section = 'overview' | 'reports' | 'listings' | 'books' | 'users' | 'audit';
+export type Section = 'overview' | 'reports' | 'listings' | 'books' | 'users' | 'sources' | 'audit';
 
 export const SECTION_LABELS: Record<Section, string> = {
   overview: 'Overview',
@@ -13,6 +13,7 @@ export const SECTION_LABELS: Record<Section, string> = {
   listings: 'Listings',
   books: 'Books',
   users: 'Users',
+  sources: 'Sign-up sources',
   audit: 'Audit log',
 };
 
