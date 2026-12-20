@@ -365,11 +365,6 @@ function DoneView({ entry, minutes }: { entry: import('@/types/database').Librar
   const page = Math.max(0, Math.floor(Number(pageText) || 0));
   const clamped = total ? Math.min(page, total) : page;
 
-  function bump(by: number) {
-    const next = Math.max(0, (Number(pageText) || startPage) + by);
-    setPageText(String(total ? Math.min(next, total) : next));
-  }
-
   async function save() {
     setError(null);
     try {
@@ -432,20 +427,6 @@ function DoneView({ entry, minutes }: { entry: import('@/types/database').Librar
               <View style={{ height: '100%', width: `${percent}%`, backgroundColor: C.primary, borderRadius: 99 }} />
             </View>
           ) : null}
-          <View style={styles.chips}>
-            {[10, 20, 30].map((n) => (
-              <Pressable
-                key={n}
-                onPress={() => bump(n)}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.chip, { backgroundColor: C.primarySoft }, pressed && { opacity: 0.7 }]}
-              >
-                <Text variant="label" style={{ color: C.primaryOnSoft, fontWeight: '700' }}>
-                  +{n}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
         </View>
 
         <Text variant="caption" style={{ color: C.textMuted, textAlign: 'center' }}>
@@ -491,6 +472,4 @@ const styles = StyleSheet.create({
   // no outline, because the page field has its own green border.
   pageInput: { width: '100%', fontSize: 52, lineHeight: 58, fontWeight: '800', letterSpacing: -1, textAlign: 'center', padding: 0, fontVariant: ['tabular-nums'], outlineStyle: 'none' } as never,
   track: { height: 8, borderRadius: 99, overflow: 'hidden' },
-  chips: { flexDirection: 'row', gap: 8 },
-  chip: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 99 },
 });
