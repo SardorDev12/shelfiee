@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Ionicons from '@/components/Ionicons';
 import { buildSlides } from '@/components/yearReview/Slides';
-import { buildShareCard } from '@/components/yearReview/card';
+import { buildSlideShare } from '@/components/yearReview/card';
 import { ShareCard } from '@/components/yearReview/ShareCard';
 import { shareYearImage } from '@/components/yearReview/shareImage';
 import { Button, LoadingState, Text } from '@/components/ui';
@@ -18,7 +18,6 @@ import { useLibrary } from '@/lib/queries/library';
 import { useLibraryCategoryCounts } from '@/lib/queries/categories';
 import { useReadingActivity, useReadingPagesLog } from '@/lib/queries/readingActivity';
 import { useCategoryOptions } from '@/lib/queries/reference';
-import { PERSONA_EMOJI } from '@/components/yearReview/card';
 import { computeYearReview, defaultReviewYear } from '@/lib/yearInReview';
 import { useLayout, useTheme } from '@/theme';
 
@@ -141,23 +140,14 @@ export default function YearReviewScreen() {
     setElapsed(0);
   }
 
-  function shareMessage(): string {
-    return [
-      t('yir.share.header', { year: review.year }),
-      t('reading.shareBooks', { count: review.booksFinished }),
-      review.pagesRead > 0 ? t('reading.sharePages', { count: review.pagesRead }) : null,
-      review.longestStreak > 1 ? t('yir.days.streak', { count: review.longestStreak }) : null,
-      t('yir.share.persona', { name: t(`yir.persona.${review.persona}`), emoji: PERSONA_EMOJI[review.persona] }),
-      'https://shelfiee.uz',
-    ]
-      .filter((line): line is string => Boolean(line))
-      .join('\n');
-  }
-
-  // The last slide as a picture, together with the text.
+  // The current slide as a picture, together with the invite text. The story waits while the share sheet is open.
   function share() {
     setSharing(true);
-    void shareYearImage({ cardRef, card, message: shareMessage(), dialogTitle: t('yir.summary.title', { year: review.year }) }).finally(() => setSharing(false));
+    setPaused(true);
+    void shareYearImage({ cardRef, card: slideCard, message: slideMessage, dialogTitle: t('yir.summary.title', { year: review.year }) }).finally(() => {
+      setSharing(false);
+      setPaused(false);
+    });
   }
 
   const storyWidth = Math.min(width, 440);
@@ -186,7 +176,7 @@ export default function YearReviewScreen() {
 
   const categoryLabel = (id: string) => categoryOptions.find((option) => option.value === id)?.label ?? id;
   const isLast = index === slides.length - 1;
-  const card = buildShareCard({ review, name, tr: t, locale, categoryLabel });
+  const { card: slideCard, message: slideMessage } = buildSlideShare({ slideKey: slide.key, review, name, tr: t, locale, categoryLabel });
 
   return (
     <View style={[styles.fill, styles.center, { backgroundColor: '#000' }]}>
@@ -255,8 +245,25 @@ export default function YearReviewScreen() {
           </View>
         </View>
 
+        {/* Share this slide: a pill at the bottom. The last slide has its own buttons. */}
+        {isLast ? null : (
+          <View style={[styles.shareRow, { bottom: insets.bottom + 22 }]} pointerEvents="box-none">
+            <Pressable
+              onPress={share}
+              disabled={sharing}
+              accessibilityRole="button"
+              accessibilityLabel={t('yir.share')}
+              style={({ pressed }) => [styles.sharePill, (pressed || sharing) && { opacity: 0.8 }]}
+            >
+              <Ionicons name="share-outline" size={18} color="#111" />
+              <Text variant="label" style={{ color: '#111', fontWeight: '700' }}>
+                {t('yir.share')}
+              </Text>
+            </Pressable>
+          </View>
+        )}
       </View>
-      {Platform.OS === 'web' ? null : <ShareCard ref={cardRef} card={card} />}
+      {Platform.OS === 'web' ? null : <ShareCard ref={cardRef} card={slideCard} />}
     </View>
   );
 }
@@ -269,5 +276,7 @@ const styles = StyleSheet.create({
   bars: { flexDirection: 'row', gap: 4 },
   bar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' },
   closeRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 10 },
+  shareRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  sharePill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 26, paddingVertical: 12, borderRadius: 99, backgroundColor: '#fff' },
   close: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.28)', alignItems: 'center', justifyContent: 'center' },
 });

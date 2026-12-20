@@ -79,20 +79,21 @@ export async function drawYearCard(card: ShareCardData, iconUrl: string): Promis
   ctx.font = font(700, 16);
   ctx.fillText(card.name, CARD_WIDTH / 2, 146, CARD_WIDTH - 40);
 
-  const tileW = (CARD_WIDTH - 56 - 10) / 2;
-  const tileH = 96;
+  const single = card.tiles.length === 1;
+  const tileW = single ? CARD_WIDTH - 56 : (CARD_WIDTH - 56 - 10) / 2;
+  const tileH = single ? 120 : 96;
   card.tiles.forEach((tile, i) => {
-    const x = 28 + (i % 2) * (tileW + 10);
-    const y = 172 + Math.floor(i / 2) * (tileH + 10);
+    const x = 28 + (single ? 0 : (i % 2) * (tileW + 10));
+    const y = 172 + (single ? 0 : Math.floor(i / 2) * (tileH + 10));
     ctx.fillStyle = 'rgba(255,255,255,0.16)';
     roundRect(ctx, x, y, tileW, tileH, 20);
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.font = font(900, 40);
-    ctx.fillText(tile.value, x + tileW / 2, y + 52, tileW - 16);
+    ctx.fillText(tile.value, x + tileW / 2, y + (single ? 66 : 52), tileW - 16);
     ctx.font = font(700, 13);
     ctx.globalAlpha = 0.9;
-    ctx.fillText(tile.label.toUpperCase(), x + tileW / 2, y + 78, tileW - 16);
+    ctx.fillText(tile.label.toUpperCase(), x + tileW / 2, y + (single ? 96 : 78), tileW - 16);
     ctx.globalAlpha = 1;
   });
 

@@ -30,8 +30,8 @@ export const ShareCard = forwardRef<View, { card: ShareCardData }>(function Shar
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, width: '100%', justifyContent: 'space-between', marginTop: 8 }}>
           {card.tiles.map((tile, i) => (
-            <View key={i} style={{ width: '48%', backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 20, paddingVertical: 16, alignItems: 'center' }}>
-              <Text style={{ color: '#fff', fontSize: 40, lineHeight: 46, fontWeight: '900' }}>{tile.value}</Text>
+            <View key={i} style={{ width: card.tiles.length === 1 ? '100%' : '48%', backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 20, paddingVertical: card.tiles.length === 1 ? 28 : 16, paddingHorizontal: 8, alignItems: 'center' }}>
+              <Text numberOfLines={2} adjustsFontSizeToFit style={{ color: '#fff', fontSize: 40, lineHeight: 46, fontWeight: '900', textAlign: 'center' }}>{tile.value}</Text>
               <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700', opacity: 0.9 }}>{tile.label.toUpperCase()}</Text>
             </View>
           ))}
