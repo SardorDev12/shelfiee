@@ -10,7 +10,7 @@ consumer app at every layer:
   `package.json`, `tsconfig.json`, and build (`admin/dist`); the root
   `tsconfig.json` excludes this folder entirely.
 - **Separate deploy.** Its own `wrangler.jsonc` → its own Cloudflare Worker
-  (`kitobjavonim-admin`) → its own subdomain. A compromise or outage on one
+  (`shelfiee-admin`) → its own subdomain. A compromise or outage on one
   side never touches the other.
 - **Same branch, separate deploy.** This app lives in `admin/` alongside
   the consumer app on `main` — a separate Cloudflare project
