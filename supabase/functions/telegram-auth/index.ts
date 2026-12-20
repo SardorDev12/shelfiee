@@ -384,6 +384,8 @@ async function mintSession(
       .update({ telegram_id: Number(identity.id), telegram_last_login_at: new Date().toISOString() })
       .eq('id', link.user.id);
 
+    if (identity.photoUrl) await copyTelegramPhoto(admin, link.user.id, identity.photoUrl);
+
     if (identity.username) {
       // `.is(null)` so a handle the user has since edited in the app is left alone.
       await admin
@@ -395,6 +397,59 @@ async function mintSession(
   }
 
   return { tokenHash: link.properties.hashed_token };
+}
+
+/** Telegram's own picture hosts; nothing else is ever fetched from here. */
+function isTelegramPhotoUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    return (
+      url.protocol === 'https:' &&
+      ['t.me', 'telegram.org', 'telegram-cdn.org', 'cdn-telegram.org'].some((root) => host === root || host.endsWith(`.${root}`))
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Telegram's photo host does not allow other websites to read its pictures, so the web
+ * app could not draw it into the year video. This copies the photo into Shelfiee's own
+ * avatars bucket (which does) and points the profile at the copy.
+ *
+ * Only runs while the profile still shows the raw Telegram link, so a photo the person
+ * uploaded or removed themselves is never touched. Any failure is ignored: signing in
+ * must never depend on a picture.
+ */
+async function copyTelegramPhoto(admin: AdminClient, userId: string, photoUrl: string): Promise<void> {
+  try {
+    if (!isTelegramPhotoUrl(photoUrl)) {
+      console.warn('telegram-auth: photo host not allowed, kept as is:', new URL(photoUrl).hostname);
+      return;
+    }
+
+    const { data: profile } = await admin.from('profiles').select('avatar_url').eq('id', userId).maybeSingle();
+    if (!profile || profile.avatar_url !== photoUrl) return;
+
+    const response = await fetch(photoUrl, { signal: AbortSignal.timeout(6000) });
+    if (!response.ok || !isTelegramPhotoUrl(response.url)) return;
+    const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+    const extension = type === 'image/jpeg' ? 'jpg' : type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : null;
+    if (!extension) return;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > 2_000_000) return;
+
+    const path = `${userId}/telegram-${Date.now()}.${extension}`;
+    const { error: uploadError } = await admin.storage.from('avatars').upload(path, bytes, { contentType: type, upsert: true });
+    if (uploadError) return;
+
+    const { data } = admin.storage.from('avatars').getPublicUrl(path);
+    // `.eq` again so a change made while the photo was downloading is not overwritten.
+    await admin.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', userId).eq('avatar_url', photoUrl);
+  } catch (error) {
+    console.error('telegram-auth: could not copy the Telegram photo', error);
+  }
 }
 
 /** supabase-js has reported this differently across versions, so check all three. */
