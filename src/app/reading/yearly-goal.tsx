@@ -1,13 +1,16 @@
 import Ionicons from '@/components/Ionicons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
 import { BookCover } from '@/components/BookCover';
 import { YearGoalSheet } from '@/components/YearGoalSheet';
 import { BackHeader, Button, Card, EmptyState, LoadingState, Screen, Text } from '@/components/ui';
 import { useYearlyGoal } from '@/features/reading/yearlyGoal';
+import { goToTab } from '@/features/tabs/activeTab';
+import { readingPercent } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { fitPlanned, plannedForYear } from '@/lib/plannedYear';
 import { useLibrary } from '@/lib/queries/library';
 import { useLayout, useTheme } from '@/theme';
 
@@ -35,6 +38,8 @@ export default function YearlyGoalScreen() {
     [library, year]
   );
 
+  const planned = useMemo(() => plannedForYear(library ?? [], year), [library, year]);
+
   const columns = isWide ? 6 : 4;
   const gap = theme.spacing.md;
   const slotWidth = gridWidth > 0 ? Math.floor((gridWidth - gap * (columns - 1)) / columns) : 0;
@@ -42,6 +47,8 @@ export default function YearlyGoalScreen() {
   // Past the goal every finished book still gets a slot.
   const slots = Math.max(goal ?? 0, done);
   const reached = goal != null && done >= goal;
+  // Planned books take the free slots as dimmed covers; any that do not fit are counted below the grid.
+  const { shown: plannedShown, hidden: plannedHidden } = fitPlanned(planned.length, Math.max(0, slots - done));
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -81,11 +88,24 @@ export default function YearlyGoalScreen() {
                 </Text>
                 <Text variant="body" style={{ color: theme.colors.accentOnSoft, opacity: 0.9 }}>
                   {reached ? t('reading.yearGoal.reached') : t('reading.yearGoal.left', { count: goal - done })}
+                  {planned.length > 0 ? ` · ${t('reading.yearGoal.planned', { count: planned.length })}` : ''}
                 </Text>
                 <View style={{ height: 12, borderRadius: 6, backgroundColor: theme.scheme === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.7)', overflow: 'hidden', marginTop: 4 }}>
                   <View style={{ height: '100%', width: `${Math.min(100, (done / goal) * 100)}%`, borderRadius: 6, backgroundColor: theme.colors.accent }} />
+                  {/* The planned books: a faint stretch after the finished ones. */}
+                  {plannedShown > 0 && done < goal ? (
+                    <View style={{ position: 'absolute', top: 0, bottom: 0, left: `${Math.min(100, (done / goal) * 100)}%`, width: `${Math.min(100 - (done / goal) * 100, (plannedShown / goal) * 100)}%`, backgroundColor: theme.colors.accent, opacity: 0.3 }} />
+                  ) : null}
                 </View>
               </View>
+
+              {planned.length > 0 ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.md, alignItems: 'center' }}>
+                  <LegendItem kind="read" label={t('reading.yearGoal.legendRead')} />
+                  <LegendItem kind="planned" label={t('reading.yearGoal.legendPlanned', { year })} />
+                  <LegendItem kind="free" label={t('reading.yearGoal.legendFree')} />
+                </View>
+              ) : null}
 
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }} onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)}>
                 {slotWidth > 0
@@ -102,7 +122,27 @@ export default function YearlyGoalScreen() {
                           </Pressable>
                         );
                       }
-                      const next = index === done;
+                      const plan = index >= done && index < done + plannedShown ? planned[index - done] : null;
+                      if (plan) {
+                        const percent = plan.reading_status === 'reading' ? readingPercent(plan) : null;
+                        return (
+                          <Pressable key={index} onPress={() => router.push(`/book/${plan.id}`)} accessibilityRole="button" accessibilityLabel={`${plan.title} · ${t('reading.yearGoal.legendPlanned', { year })}`} style={({ pressed }) => [{ width: slotWidth }, pressed && { opacity: 0.7 }]}>
+                            <View style={[{ opacity: 0.42 }, Platform.OS === 'web' ? ({ filter: 'saturate(0.45)' } as object) : null]}>
+                              <BookCover uri={plan.cover_url} title={plan.title} authors={plan.authors} width={slotWidth} radius={theme.radius.sm} />
+                            </View>
+                            <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: theme.radius.sm, borderWidth: 2, borderStyle: 'dashed', borderColor: theme.colors.textSubtle }} />
+                            <View style={{ position: 'absolute', top: 5, right: 5, width: 20, height: 20, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }}>
+                              <Ionicons name="time-outline" size={13} color="#FFFFFF" />
+                            </View>
+                            {percent != null ? (
+                              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 5, backgroundColor: 'rgba(0,0,0,0.4)', borderBottomLeftRadius: theme.radius.sm, borderBottomRightRadius: theme.radius.sm, overflow: 'hidden' }}>
+                                <View style={{ height: '100%', width: `${percent}%`, backgroundColor: '#EBCB7F' }} />
+                              </View>
+                            ) : null}
+                          </Pressable>
+                        );
+                      }
+                      const next = index === done + plannedShown;
                       return (
                         <View
                           key={index}
@@ -126,11 +166,50 @@ export default function YearlyGoalScreen() {
                     })
                   : null}
               </View>
+
+              {plannedHidden > 0 ? (
+                <Pressable
+                  onPress={() => goToTab('library')}
+                  accessibilityRole="button"
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.md, backgroundColor: theme.colors.surfaceRaised, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.lg, paddingVertical: 12, paddingHorizontal: 14 }}
+                >
+                  <Text variant="body" style={{ color: theme.colors.textMuted, flex: 1 }}>
+                    {t('reading.yearGoal.morePlanned', { count: plannedHidden, year })}
+                  </Text>
+                  <Text variant="label" style={{ color: theme.colors.primary }}>
+                    {t('reading.yearGoal.seeLibrary')}
+                  </Text>
+                </Pressable>
+              ) : null}
             </>
           )}
         </View>
       </Screen>
       <YearGoalSheet visible={editing} onClose={() => setEditing(false)} year={year} goal={goal} />
+    </View>
+  );
+}
+
+/** One entry of the legend above the grid: what a full, dimmed and empty slot mean. */
+function LegendItem({ kind, label }: { kind: 'read' | 'planned' | 'free'; label: string }) {
+  const theme = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View
+        style={{
+          width: 12,
+          height: 16,
+          borderRadius: 3,
+          backgroundColor: kind === 'free' ? 'transparent' : theme.colors.primary,
+          opacity: kind === 'planned' ? 0.42 : 1,
+          borderWidth: kind === 'read' ? 0 : 1.5,
+          borderStyle: 'dashed',
+          borderColor: kind === 'free' ? theme.colors.border : theme.colors.textSubtle,
+        }}
+      />
+      <Text variant="caption" style={{ color: theme.colors.textMuted }}>
+        {label}
+      </Text>
     </View>
   );
 }

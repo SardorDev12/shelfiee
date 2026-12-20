@@ -27,3 +27,19 @@ export function plannedYearsOf(entries: { planned_year?: number | null }[]): { y
   }
   return { years: [...years].sort((a, b) => a - b), hasNone };
 }
+
+/**
+ * Books planned for a year that are not finished yet (still wanted or being read), in the order they were
+ * added. They fill the free slots of that year's goal as dimmed covers.
+ */
+export function plannedForYear<T extends { planned_year?: number | null; reading_status: string; date_added: string }>(entries: T[], year: number): T[] {
+  return entries
+    .filter((entry) => entry.planned_year === year && entry.reading_status !== 'finished')
+    .sort((a, b) => a.date_added.localeCompare(b.date_added));
+}
+
+/** How many planned books fit in the free slots, and how many do not. */
+export function fitPlanned(plannedCount: number, freeSlots: number): { shown: number; hidden: number } {
+  const shown = Math.max(0, Math.min(plannedCount, freeSlots));
+  return { shown, hidden: plannedCount - shown };
+}

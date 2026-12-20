@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { addDays, clampToToday, monthCells, quickChoice } from './finishDate';
-import { matchesPlannedYear, planYearChoices, plannedYearsOf } from './plannedYear';
+import { fitPlanned, matchesPlannedYear, planYearChoices, plannedForYear, plannedYearsOf } from './plannedYear';
 
 describe('planYearChoices', () => {
   const now = new Date(2026, 11, 20);
@@ -40,5 +40,24 @@ describe('finish date helpers', () => {
     expect(quickChoice('2026-12-20', '2026-12-20')).toBe('today');
     expect(quickChoice('2026-12-19', '2026-12-20')).toBe('yesterday');
     expect(quickChoice('2026-11-02', '2026-12-20')).toBe('other');
+  });
+});
+
+describe('plannedForYear and fitPlanned', () => {
+  const books = [
+    { planned_year: 2026, reading_status: 'want_to_read', date_added: '2026-03-02' },
+    { planned_year: 2026, reading_status: 'reading', date_added: '2026-01-10' },
+    { planned_year: 2026, reading_status: 'finished', date_added: '2026-01-01' },
+    { planned_year: 2027, reading_status: 'want_to_read', date_added: '2026-01-01' },
+    { reading_status: 'want_to_read', date_added: '2026-01-01' },
+  ];
+  it('keeps unfinished books of that year, oldest added first', () => {
+    const list = plannedForYear(books, 2026);
+    expect(list.map((b) => b.date_added)).toEqual(['2026-01-10', '2026-03-02']);
+  });
+  it('splits shown and hidden by the free slots', () => {
+    expect(fitPlanned(5, 9)).toEqual({ shown: 5, hidden: 0 });
+    expect(fitPlanned(5, 2)).toEqual({ shown: 2, hidden: 3 });
+    expect(fitPlanned(3, 0)).toEqual({ shown: 0, hidden: 3 });
   });
 });
