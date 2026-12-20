@@ -23,7 +23,7 @@ import { useTheme } from '@/theme';
 export default function SecurityScreen() {
   const theme = useTheme();
   const { t } = useI18n();
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
 
   const currentEmail = user?.email ?? '';
   const hasRealEmail = Boolean(currentEmail) && !currentEmail.endsWith('@telegram.local');
@@ -80,7 +80,7 @@ export default function SecurityScreen() {
           </Text>
         </View>
 
-        <AccountCard user={user} isAdmin={Boolean(profile?.is_admin)} hasRealEmail={hasRealEmail} />
+        <AccountCard user={user} />
 
         {hasRealEmail ? null : (
           <TextField
@@ -158,7 +158,7 @@ async function copyText(value: string): Promise<'copied' | 'shared'> {
   return 'shared';
 }
 
-function AccountCard({ user: savedUser, isAdmin }: { user: AccountUser; isAdmin: boolean; hasRealEmail: boolean }) {
+function AccountCard({ user: savedUser }: { user: AccountUser }) {
   const theme = useTheme();
   const { t } = useI18n();
   // The saved session can be stale (an email confirmed in another tab or on another device), so ask the server once.
@@ -183,15 +183,6 @@ function AccountCard({ user: savedUser, isAdmin }: { user: AccountUser; isAdmin:
   // Added on this page but not confirmed yet: Supabase keeps the old address until the link is opened.
   const pendingEmail = !realEmail && typeof user?.new_email === 'string' ? user.new_email : '';
   const telegramId = TELEGRAM_EMAIL.exec(email)?.[1] ?? null;
-  const provider = telegramId ? 'telegram' : String(user?.app_metadata?.provider ?? 'email');
-  const via = provider === 'telegram' || provider === 'google' || provider === 'apple' ? provider : 'email';
-  const viaLabel = {
-    telegram: t('security.account.via.telegram'),
-    google: t('security.account.via.google'),
-    apple: t('security.account.via.apple'),
-    email: t('security.account.via.email'),
-  }[via];
-  const name = typeof user?.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : '';
 
   async function resend() {
     try {
@@ -204,54 +195,39 @@ function AccountCard({ user: savedUser, isAdmin }: { user: AccountUser; isAdmin:
 
   return (
     <Card>
-      <Text variant="label" color="textMuted">
-        {t('security.account.heading')}
-      </Text>
-      <Text variant="body" style={{ marginTop: 6, fontWeight: '700' }}>
-        {viaLabel}
-      </Text>
-      {via === 'telegram' && name ? (
-        <Text variant="caption" color="textMuted">
-          {name}
-        </Text>
+      {telegramId ? <AccountLine label={t('security.account.telegramId')} value={telegramId} copyable first /> : null}
+      {realEmail ? (
+        <AccountLine label={t('auth.email')} value={email} copyable first={!telegramId} />
+      ) : pendingEmail ? (
+        <AccountLine label={t('auth.email')} value={pendingEmail} copyable first={!telegramId} />
+      ) : (
+        <AccountLine label={t('auth.email')} value={t('security.account.noEmail')} muted first={!telegramId} />
+      )}
+      {pendingEmail ? (
+        <View style={[styles.line, { borderTopColor: theme.colors.border, alignItems: 'flex-start' }]}>
+          <Text variant="caption" color="textMuted" style={styles.lineLabel}>
+            {t('security.account.pending')}
+          </Text>
+          <Text variant="caption" style={styles.lineValue}>
+            {t('security.account.pendingHint', { email: pendingEmail })}
+          </Text>
+          <Pressable
+            onPress={() => void resend()}
+            disabled={resent}
+            accessibilityRole="button"
+            style={[styles.copy, { backgroundColor: theme.colors.surfaceSunken, opacity: resent ? 0.6 : 1 }]}
+          >
+            <Text variant="caption" style={{ fontWeight: '700' }}>
+              {resent ? t('security.account.resent') : t('security.account.resend')}
+            </Text>
+          </Pressable>
+        </View>
       ) : null}
-      <View style={{ marginTop: theme.spacing.sm }}>
-        {telegramId ? <AccountLine label={t('security.account.telegramId')} value={telegramId} copyable /> : null}
-        {realEmail ? (
-          <AccountLine label={t('auth.email')} value={email} copyable />
-        ) : pendingEmail ? (
-          <AccountLine label={t('auth.email')} value={pendingEmail} copyable />
-        ) : (
-          <AccountLine label={t('auth.email')} value={t('security.account.noEmail')} muted />
-        )}
-        {pendingEmail ? (
-          <View style={[styles.line, { borderTopColor: theme.colors.border, alignItems: 'flex-start' }]}>
-            <Text variant="caption" color="textMuted" style={styles.lineLabel}>
-              {t('security.account.pending')}
-            </Text>
-            <Text variant="caption" style={styles.lineValue}>
-              {t('security.account.pendingHint', { email: pendingEmail })}
-            </Text>
-            <Pressable
-              onPress={() => void resend()}
-              disabled={resent}
-              accessibilityRole="button"
-              style={[styles.copy, { backgroundColor: theme.colors.surfaceSunken, opacity: resent ? 0.6 : 1 }]}
-            >
-              <Text variant="caption" style={{ fontWeight: '700' }}>
-                {resent ? t('security.account.resent') : t('security.account.resend')}
-              </Text>
-            </Pressable>
-          </View>
-        ) : null}
-        {user?.id ? <AccountLine label={t('security.account.userId')} value={user.id} copyable small /> : null}
-        <AccountLine label={t('security.account.role')} value={isAdmin ? t('security.account.admin') : t('security.account.member')} />
-      </View>
     </Card>
   );
 }
 
-function AccountLine({ label, value, copyable, muted, small }: { label: string; value: string; copyable?: boolean; muted?: boolean; small?: boolean }) {
+function AccountLine({ label, value, copyable, muted, small, first }: { label: string; value: string; copyable?: boolean; muted?: boolean; small?: boolean; first?: boolean }) {
   const theme = useTheme();
   const { t } = useI18n();
   const [done, setDone] = useState(false);
@@ -269,7 +245,7 @@ function AccountLine({ label, value, copyable, muted, small }: { label: string; 
   }
 
   return (
-    <View style={[styles.line, { borderTopColor: theme.colors.border }]}>
+    <View style={[styles.line, { borderTopColor: theme.colors.border }, first && { borderTopWidth: 0 }]}>
       <Text variant="caption" color="textMuted" style={styles.lineLabel}>
         {label}
       </Text>
