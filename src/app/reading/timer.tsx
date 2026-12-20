@@ -419,6 +419,7 @@ function DoneView({ entry, minutes }: { entry: import('@/types/database').Librar
               onSubmitEditing={() => void save()}
               autoFocus
               selectTextOnFocus
+              selectionColor={C.primary}
               accessibilityLabel={t('reading.timer.pageQuestion')}
               style={[styles.pageInput, { color: C.text }]}
             />
@@ -486,7 +487,9 @@ const styles = StyleSheet.create({
   doneColumn: { width: '100%', maxWidth: 460, gap: 20 },
   pagePanel: { borderWidth: 1, borderRadius: 20, padding: 18, gap: 14 },
   pageField: { borderWidth: 2, borderRadius: 16, paddingVertical: 12, alignItems: 'center' },
-  pageInput: { fontSize: 52, lineHeight: 58, fontWeight: '800', letterSpacing: -1, textAlign: 'center', minWidth: 140, padding: 0, fontVariant: ['tabular-nums'] },
+  // width 100% keeps the field inside its box (a web <input> is otherwise as wide as 20 characters of this size);
+  // no outline, because the page field has its own green border.
+  pageInput: { width: '100%', fontSize: 52, lineHeight: 58, fontWeight: '800', letterSpacing: -1, textAlign: 'center', padding: 0, fontVariant: ['tabular-nums'], outlineStyle: 'none' } as never,
   track: { height: 8, borderRadius: 99, overflow: 'hidden' },
   chips: { flexDirection: 'row', gap: 8 },
   chip: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 99 },
