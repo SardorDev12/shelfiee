@@ -328,8 +328,6 @@ export const ru: LocaleCatalogue = {
   'reading.yearGoal.legendRead': "Прочитано",
   'reading.yearGoal.legendPlanned': "План на {{year}}",
   'reading.yearGoal.legendFree': "Свободно",
-  'reading.yearGoal.morePlanned': "Ещё {{count}} в планах на {{year}}",
-  'reading.yearGoal.seeLibrary': "Открыть в библиотеке ›",
   'reading.yearGoal.edit': 'Изменить цель',
   'reading.yearGoal.empty': 'В этом году пока нет прочитанных книг',
   'reading.statsTabAll': 'Всё',

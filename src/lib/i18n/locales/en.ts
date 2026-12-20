@@ -317,8 +317,6 @@ export const en = {
   'reading.yearGoal.legendRead': "Read",
   'reading.yearGoal.legendPlanned': "Planned for {{year}}",
   'reading.yearGoal.legendFree': "Free",
-  'reading.yearGoal.morePlanned': "+{{count}} more planned for {{year}}",
-  'reading.yearGoal.seeLibrary': "See in library ›",
   'reading.yearGoal.edit': 'Change goal',
   'reading.yearGoal.empty': 'No books finished this year yet',
   'reading.statsTabAll': 'All',

@@ -7,10 +7,9 @@ import { BookCover } from '@/components/BookCover';
 import { YearGoalSheet } from '@/components/YearGoalSheet';
 import { BackHeader, Button, Card, EmptyState, LoadingState, Screen, Text } from '@/components/ui';
 import { useYearlyGoal } from '@/features/reading/yearlyGoal';
-import { goToTab } from '@/features/tabs/activeTab';
 import { readingPercent } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
-import { fitPlanned, plannedForYear } from '@/lib/plannedYear';
+import { plannedForYear } from '@/lib/plannedYear';
 import { useLibrary } from '@/lib/queries/library';
 import { useLayout, useTheme } from '@/theme';
 
@@ -44,11 +43,12 @@ export default function YearlyGoalScreen() {
   const gap = theme.spacing.md;
   const slotWidth = gridWidth > 0 ? Math.floor((gridWidth - gap * (columns - 1)) / columns) : 0;
   const done = finished.length;
-  // Past the goal every finished book still gets a slot.
-  const slots = Math.max(goal ?? 0, done);
+  // Past the goal every finished book still gets a slot, and so does every planned one, so they show up
+  // (dimmed) even when the goal is already reached.
+  const slots = Math.max(goal ?? 0, done + planned.length);
   const reached = goal != null && done >= goal;
-  // Planned books take the free slots as dimmed covers; any that do not fit are counted below the grid.
-  const { shown: plannedShown, hidden: plannedHidden } = fitPlanned(planned.length, Math.max(0, slots - done));
+  // Planned books follow the finished ones as dimmed covers.
+  const plannedShown = planned.length;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -166,21 +166,6 @@ export default function YearlyGoalScreen() {
                     })
                   : null}
               </View>
-
-              {plannedHidden > 0 ? (
-                <Pressable
-                  onPress={() => goToTab('library')}
-                  accessibilityRole="button"
-                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.md, backgroundColor: theme.colors.surfaceRaised, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.lg, paddingVertical: 12, paddingHorizontal: 14 }}
-                >
-                  <Text variant="body" style={{ color: theme.colors.textMuted, flex: 1 }}>
-                    {t('reading.yearGoal.morePlanned', { count: plannedHidden, year })}
-                  </Text>
-                  <Text variant="label" style={{ color: theme.colors.primary }}>
-                    {t('reading.yearGoal.seeLibrary')}
-                  </Text>
-                </Pressable>
-              ) : null}
             </>
           )}
         </View>

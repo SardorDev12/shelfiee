@@ -320,8 +320,6 @@ export const uz: LocaleCatalogue = {
   'reading.yearGoal.legendRead': "O‘qilgan",
   'reading.yearGoal.legendPlanned': "{{year}} uchun reja",
   'reading.yearGoal.legendFree': "Bo‘sh",
-  'reading.yearGoal.morePlanned': "Yana {{count}} ta kitob {{year}} uchun rejada",
-  'reading.yearGoal.seeLibrary': "Kutubxonada ko‘rish ›",
   'reading.yearGoal.edit': "Maqsadni oʻzgartirish",
   'reading.yearGoal.empty': "Bu yil hali kitob tugatilmagan",
   'reading.statsTabAll': 'Hammasi',
