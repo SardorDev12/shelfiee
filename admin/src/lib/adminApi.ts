@@ -1,5 +1,6 @@
 import type { AdminReport, AvailabilityType } from '../../../src/types/database';
 
+import { setSignOutNotice } from './useAdminAuth';
 import { supabase } from './supabaseClient';
 
 export type { AdminReport };
@@ -88,8 +89,25 @@ export type AdminAction = {
   created_at: string;
 };
 
-async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+const SESSION_EXPIRED = 'Your session expired. Sign in again.';
+
+/** The saved sign-in is no longer valid: go back to the login screen and say why. */
+async function expireSession(): Promise<never> {
+  setSignOutNotice(SESSION_EXPIRED);
+  await supabase.auth.signOut();
+  throw new Error(SESSION_EXPIRED);
+}
+
+async function rpc<T>(fn: string, args?: Record<string, unknown>, retried = false): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args);
+  if (error && /jwt expired|invalid jwt|not signed in/i.test(error.message)) {
+    // One quiet try with a fresh token before giving up.
+    if (!retried) {
+      const { error: refreshError } = await supabase.auth.refreshSession();
+      if (!refreshError) return rpc<T>(fn, args, true);
+    }
+    return expireSession();
+  }
   // Supabase's PostgrestError is a plain object, not an Error instance — every
   // page's `cause instanceof Error ? cause.message : String(cause)` catch
   // silently degrades to the useless "[object Object]" unless we wrap it here.
@@ -176,7 +194,7 @@ export const adminApi = {
     rpc<AdminAction[]>('admin_list_audit_log', { p_limit: limit, p_offset: offset, p_action: action, p_sort: sort }),
 };
 
-async function invokeAdminUsers<T>(body: Record<string, unknown>): Promise<T> {
+async function invokeAdminUsers<T>(body: Record<string, unknown>, retried = false): Promise<T> {
   const { data, error } = await supabase.functions.invoke<T & { error?: string }>('admin-users', { body });
 
   if (error) {
@@ -199,9 +217,20 @@ async function invokeAdminUsers<T>(body: Record<string, unknown>): Promise<T> {
         // the generic message below is used instead.
       }
     }
+    if (reason === 'Not signed in' || /jwt expired|invalid jwt/i.test(reason ?? '')) {
+      // The token the function received was missing or no longer valid: refresh it once, otherwise sign out.
+      if (!retried) {
+        const { error: refreshError } = await supabase.auth.refreshSession();
+        if (!refreshError) return invokeAdminUsers<T>(body, true);
+      }
+      return expireSession();
+    }
     throw new Error(reason ?? error.message);
   }
 
-  if (data && 'error' in data && data.error) throw new Error(data.error);
+  if (data && 'error' in data && data.error) {
+    if (data.error === 'Not signed in') return expireSession();
+    throw new Error(data.error);
+  }
   return data as T;
 }

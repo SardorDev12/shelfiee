@@ -2,6 +2,13 @@ import { useEffect, useState } from 'react';
 
 import { supabase } from './supabaseClient';
 
+let pendingNotice: string | undefined;
+
+/** Shown on the sign-in screen after the panel signs itself out (for example an expired session). */
+export function setSignOutNotice(message: string) {
+  pendingNotice = message;
+}
+
 export type AdminAuthState =
   | { status: 'loading' }
   | { status: 'signed-out'; notice?: string }
@@ -22,7 +29,9 @@ export function useAdminAuth(): AdminAuthState & { signOut: () => void } {
 
     async function checkSession(userId: string | undefined, email: string | undefined) {
       if (!userId) {
-        if (!cancelled) setState({ status: 'signed-out' });
+        const notice = pendingNotice;
+        pendingNotice = undefined;
+        if (!cancelled) setState({ status: 'signed-out', notice });
         return;
       }
 
