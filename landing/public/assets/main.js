@@ -321,8 +321,12 @@ var STRINGS = {
 };
 
 function setActiveLangButtons(lang) {
-  document.querySelectorAll('.lang-select').forEach(function (select) {
-    select.value = lang;
+  document.querySelectorAll('.lang-opt').forEach(function (opt) {
+    var on = opt.getAttribute('data-lang') === lang;
+    opt.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('.lang-current').forEach(function (el) {
+    el.textContent = lang.toUpperCase();
   });
 }
 
@@ -356,10 +360,53 @@ function detectInitialLang() {
   return 'uz';
 }
 
-document.querySelectorAll('.lang-select').forEach(function (select) {
-  select.addEventListener('change', function () {
-    applyLanguage(select.value);
+// Custom language menu (the browser's own <select> list looks different on
+// every platform). Click the trigger to open; click an option, press Esc or
+// click elsewhere to close; arrow keys move between options.
+function closeLangMenus(except) {
+  document.querySelectorAll('.lang-menu').forEach(function (menu) {
+    if (menu === except) return;
+    menu.querySelector('.lang-list').hidden = true;
+    menu.querySelector('.lang-trigger').setAttribute('aria-expanded', 'false');
   });
+}
+document.querySelectorAll('.lang-menu').forEach(function (menu) {
+  var trigger = menu.querySelector('.lang-trigger');
+  var list = menu.querySelector('.lang-list');
+  var options = Array.prototype.slice.call(menu.querySelectorAll('.lang-opt'));
+  function open() {
+    closeLangMenus(menu);
+    list.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    var current = options.filter(function (o) { return o.getAttribute('aria-selected') === 'true'; })[0] || options[0];
+    current.focus();
+  }
+  function close(returnFocus) {
+    list.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    if (returnFocus) trigger.focus();
+  }
+  trigger.addEventListener('click', function () {
+    if (list.hidden) open(); else close(false);
+  });
+  trigger.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); }
+  });
+  options.forEach(function (opt, i) {
+    opt.addEventListener('click', function () {
+      applyLanguage(opt.getAttribute('data-lang'));
+      close(true);
+    });
+    opt.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); options[(i + 1) % options.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); options[(i - 1 + options.length) % options.length].focus(); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(true); }
+      else if (e.key === 'Tab') { close(false); }
+    });
+  });
+});
+document.addEventListener('click', function (e) {
+  if (!e.target.closest('.lang-menu')) closeLangMenus(null);
 });
 
 applyLanguage(detectInitialLang());

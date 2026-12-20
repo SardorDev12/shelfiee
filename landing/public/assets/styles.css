@@ -36,7 +36,20 @@ img { max-width: 100%; }
 .mobile-panel a { padding: 10px 4px; color: var(--mut); }
 .nav.open .mobile-panel { display: flex; }
 .mobile-controls { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
-.lang-select { appearance: none; -webkit-appearance: none; background-color: var(--sunk); background-image: linear-gradient(45deg, transparent 50%, var(--mut) 50%), linear-gradient(135deg, var(--mut) 50%, transparent 50%); background-position: calc(100% - 17px) 15px, calc(100% - 12px) 15px; background-size: 5px 5px; background-repeat: no-repeat; color: var(--text); border: 0; border-radius: 99px; height: 34px; padding: 0 32px 0 14px; font: 700 13px Inter, sans-serif; cursor: pointer; }
+.lang-menu { position: relative; }
+.lang-trigger { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 14px; border: 0; border-radius: 99px; background: var(--sunk); color: var(--text); font: 700 13px Inter, sans-serif; cursor: pointer; }
+.lang-trigger:hover { background: var(--line); }
+.lang-trigger svg { color: var(--mut); transition: transform .15s; }
+.lang-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+.lang-list { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 170px; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px -8px rgba(0,0,0,.25); display: grid; gap: 2px; }
+.lang-list[hidden] { display: none; }
+.lang-opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 9px; background: none; color: var(--text); font: 500 14px Inter, sans-serif; text-align: left; cursor: pointer; }
+.lang-opt:hover, .lang-opt:focus-visible { background: var(--sunk); outline: none; }
+.lang-opt[aria-selected="true"] { background: var(--soft); color: var(--onsoft); font-weight: 600; }
+.lang-code { width: 26px; font-weight: 700; font-size: 12px; color: var(--mut); }
+.lang-opt[aria-selected="true"] .lang-code { color: var(--onsoft); }
+.mobile-controls .lang-list { right: auto; left: 0; }
+@media (prefers-reduced-motion: reduce) { .lang-trigger svg { transition: none; } }
 .theme-toggle { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--sunk); color: var(--text); cursor: pointer; }
 .theme-toggle .icon-moon { display: none; }
 :root[data-theme="dark"] .theme-toggle .icon-sun { display: none; }
