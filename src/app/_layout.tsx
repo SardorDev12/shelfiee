@@ -7,7 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useState } from 'react';
-import { AppState, Platform, View, type AppStateStatus } from 'react-native';
+import { AppState, Linking, Platform, View, type AppStateStatus } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -31,6 +31,7 @@ import { WebFocusFix } from '@/components/WebFocusFix';
 import { UpdateAvailableModal } from '@/components/UpdateAvailableModal';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { I18nProvider, useI18n } from '@/lib/i18n';
+import { captureRef, flushRef } from '@/lib/attribution';
 import { rememberPendingRoute, takePendingRoute } from '@/lib/pendingRoute';
 import { ThemeProvider, useTheme } from '@/theme';
 
@@ -129,6 +130,22 @@ function onAppStateChange(status: AppStateStatus) {
 }
 
 export default function RootLayout() {
+  // A campaign link (https://app.shelfiee.uz/?ref=yt-anna) is read before any
+  // redirect can drop its query, and kept until the person signs up.
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined') void captureRef(window.location.search);
+      return;
+    }
+    const fromUrl = (url: string | null) => {
+      const q = url?.indexOf('?') ?? -1;
+      if (url && q >= 0) void captureRef(url.slice(q).split('#')[0]);
+    };
+    void Linking.getInitialURL().then(fromUrl);
+    const sub = Linking.addEventListener('url', (e) => fromUrl(e.url));
+    return () => sub.remove();
+  }, []);
+
   useEffect(() => {
     const subscription = AppState.addEventListener('change', onAppStateChange);
     return () => subscription.remove();
@@ -214,6 +231,11 @@ function RootNavigator() {
   useEffect(() => {
     setNavigationReady(true);
   }, []);
+
+  // Once signed in, pass a kept campaign tag to the database (once per account).
+  useEffect(() => {
+    if (session) void flushRef();
+  }, [session]);
 
   // The root *native* view's background — distinct from the splash screen
   // (that's only shown once, at cold start) and from any RN-level
