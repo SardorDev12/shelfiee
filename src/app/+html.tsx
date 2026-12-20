@@ -41,8 +41,14 @@ export default function Root({ children }: PropsWithChildren) {
             mouse clicks don't, because :focus-visible only matches keyboard focus. */}
         <style
           dangerouslySetInnerHTML={{
-            __html:
+            __html: [
               '[role="button"]:focus-visible,[tabindex]:focus-visible,a:focus-visible{outline:2px solid #2F8F6F;outline-offset:2px}',
+              // Chrome paints autofilled fields (a saved email and password) with its own light-blue
+              // background and dark text, which shows as a white strip inside the app's dark field.
+              // Delaying that colour change indefinitely keeps the field's own background, and the
+              // text stays the colour the app set.
+              'input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus,textarea:-webkit-autofill{-webkit-text-fill-color:currentColor!important;caret-color:currentColor;transition:background-color 600000s 0s,color 600000s 0s}',
+            ].join(''),
           }}
         />
       </head>

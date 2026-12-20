@@ -100,6 +100,8 @@ h2.h { font-size: 12px; margin: 24px 0 10px; color: var(--mut); font-weight: 700
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .in { width: 100%; border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 9px; padding: 9px 12px; }
 textarea.in { resize: vertical; }
+/* Chrome's autofill paints a light-blue background over a saved email and password; keep the field's own. */
+input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus { -webkit-text-fill-color: var(--text); caret-color: var(--text); box-shadow: 0 0 0 1000px var(--bg) inset; transition: background-color 600000s 0s; }
 label.f { display: grid; gap: 4px; font-size: 13px; color: var(--mut); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
 .toolbar .in { max-width: 280px; width: auto; flex: 1 1 200px; }
