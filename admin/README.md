@@ -107,7 +107,7 @@ too, also tracking `main` (single-branch model — there's no develop branch
 to track separately anymore), with its **Deploy command** and
 **Non-production branch deploy command** both overridden to `--name
 kitobjavonim-admin-staging` — `admin/wrangler.jsonc`'s own `name` field is
-`kitobjavonim-admin`, reserved for the production project.
+`shelfiee-admin`, reserved for the production project.
 
 **Local build + wrangler CLI**, if you'd rather:
 
@@ -117,7 +117,7 @@ npm run build
 npx wrangler deploy
 ```
 
-That publishes `admin/dist` as the `kitobjavonim-admin` Worker directly,
+That publishes `admin/dist` as the `shelfiee-admin` Worker directly,
 reading `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` from your local `.env`
 at build time instead.
 
@@ -125,14 +125,14 @@ Either way, once the project exists:
 
 1. **Workers & Pages → [project] → Settings → Domains & Routes →
    Add → Custom domain** — point your admin subdomain (e.g.
-   `admin.kitobjavonim.uz`) at this Worker.
+   `admin.shelfiee.uz`) at this Worker.
 2. Set `ADMIN_ALLOWED_ORIGINS` on the **Supabase** project (not Cloudflare)
    to that same subdomain — see `supabase/functions/admin-users/README.md`.
    The `admin-users` Edge Function refuses to answer any other origin.
 
 Deploy staging and production as two entirely separate Workers pointed at
-two entirely separate subdomains (e.g. `admin.kitobjavonim.uz` and
-`admin-staging.kitobjavonim.uz`), each with its own project's
+two entirely separate subdomains (e.g. `admin.shelfiee.uz` and
+`admin-staging.shelfiee.uz`), each with its own project's
 `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` — same split as the consumer
 app's `kitobjavonim` / `kitobjavonim-staging` Workers, and for the same
 reason: it should not be possible to fat-finger a staging test into

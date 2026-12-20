@@ -38,8 +38,8 @@ Telegram user ids are global, so accounts match across bots.
      fingerprint of the Play App Signing key** (Play Console → the app →
      Test and release → Setup → App integrity → App signing → "App signing
      key certificate"). Redirect URI: `homelibrary://auth/telegram-oidc`.
-   - **Web:** allowed URL `https://app.kitobjavonim.uz`, redirect URL
-     `https://app.kitobjavonim.uz/auth/telegram-oidc`.
+   - **Web:** allowed URL `https://app.shelfiee.uz`, redirect URL
+     `https://app.shelfiee.uz/auth/telegram-oidc`.
    - Copy the **Client ID** and the **Client Secret**. The secret is not the
      bot token.
 3. **Secret.** In Supabase → Edge Functions → Secrets, add
@@ -81,7 +81,7 @@ fresh `telegram_last_login_at`.
 | Where | Setting | Purpose |
 |---|---|---|
 | Function secret | `TELEGRAM_OIDC_CLIENT_SECRET` | The Client Secret from BotFather's Login Widget page. Used only for web sign-ins. |
-| Function secret | `TELEGRAM_ALLOWED_ORIGINS` | Comma-separated web origins (e.g. `https://app.kitobjavonim.uz`). Used for CORS and to validate the web redirect URL. |
+| Function secret | `TELEGRAM_ALLOWED_ORIGINS` | Comma-separated web origins (e.g. `https://app.shelfiee.uz`). Used for CORS and to validate the web redirect URL. |
 | `app_config` | `telegram_oidc_client_id` | The Client ID. Turns the flow on. |
 | `app_config` | `telegram_oidc_app_link` | Optional, Android only: the verified App Link (see above). |
 

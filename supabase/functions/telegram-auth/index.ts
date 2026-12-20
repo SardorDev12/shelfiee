@@ -40,7 +40,7 @@ const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 
 /**
  * Web origins allowed to sign in, comma separated — for example
- * `http://localhost:8081,https://app.kitobjavonim.uz`. Used for CORS and to
+ * `http://localhost:8081,https://app.shelfiee.uz`. Used for CORS and to
  * validate the web redirect_uri.
  */
 const ALLOWED_ORIGINS = (Deno.env.get('TELEGRAM_ALLOWED_ORIGINS') ?? '')

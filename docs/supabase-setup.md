@@ -155,19 +155,19 @@ end to end, the backend is correct and everything below is optional.
 Supabase's built-in mailer is limited to a few messages per hour and stamps
 every email as coming through Supabase, not you — fine for the "Try it" step
 above, not for real signups. Below sends confirmation and reset-password mail
-from `@kitobjavonim.uz` through [Resend](https://resend.com)'s free tier
+from `@shelfiee.uz` through [Resend](https://resend.com)'s free tier
 (3,000 emails/month).
 
 ### Add and verify the domain
 
 1. Sign up at [resend.com](https://resend.com) and open **Domains → Add
    Domain**.
-2. Enter `kitobjavonim.uz`. Resend generates a handful of DNS records — an
+2. Enter `shelfiee.uz`. Resend generates a handful of DNS records — an
    MX record, a TXT record for SPF, and a TXT/CNAME pair for DKIM (Resend's
    dashboard shows you the exact current set; it changes rarely but not
    never, so copy what it actually shows rather than a value written down
    somewhere else).
-3. Add each record in Cloudflare (**DNS → Records** for the `kitobjavonim.uz`
+3. Add each record in Cloudflare (**DNS → Records** for the `shelfiee.uz`
    zone). Match the type, name, and value exactly as Resend lists them.
    Leave proxy status **DNS only** (grey cloud) on these — Cloudflare's
    orange-cloud proxying only makes sense for records serving web traffic,
@@ -198,7 +198,7 @@ separate SMTP-specific credential:
 2. Fill in:
    | Field | Value |
    |---|---|
-   | Sender email | `noreply@kitobjavonim.uz` (any address on the verified domain works — this is just the convention for transactional mail) |
+   | Sender email | `noreply@shelfiee.uz` (any address on the verified domain works — this is just the convention for transactional mail) |
    | Sender name | `Shelfiee` |
    | Host | `smtp.resend.com` |
    | Port | `465` |
@@ -215,10 +215,10 @@ same way step 5 added `localhost` — a confirmation link that redirects
 somewhere not on this list fails silently for the user:
 
 ```
-https://app.kitobjavonim.uz/**
+https://app.shelfiee.uz/**
 ```
 
-(The consumer app lives at the `app.` subdomain — `kitobjavonim.uz` itself is
+(The consumer app lives at the `app.` subdomain — `shelfiee.uz` itself is
 the marketing landing page, see `landing/README.md`.)
 
 Add the staging Worker's URL too if you want confirmation emails to work

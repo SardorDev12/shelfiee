@@ -42,7 +42,7 @@ otherwise-successful action into an error response.
 ## Setup
 
 ```bash
-supabase secrets set ADMIN_ALLOWED_ORIGINS=https://admin.kitobjavonim.uz
+supabase secrets set ADMIN_ALLOWED_ORIGINS=https://admin.shelfiee.uz
 supabase functions deploy admin-users
 ```
 
@@ -57,7 +57,7 @@ For local testing against more than one origin (e.g. `localhost:5173` while
 developing the admin panel), pass a comma-separated list:
 
 ```bash
-supabase secrets set ADMIN_ALLOWED_ORIGINS=http://localhost:5173,https://admin.kitobjavonim.uz
+supabase secrets set ADMIN_ALLOWED_ORIGINS=http://localhost:5173,https://admin.shelfiee.uz
 ```
 
 ## The very first admin account

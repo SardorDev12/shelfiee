@@ -22,7 +22,7 @@ const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 
 /**
  * Origins allowed to call this function, comma separated — the admin
- * panel's own URL(s), e.g. `https://admin.kitobjavonim.uz`. Unlike
+ * panel's own URL(s), e.g. `https://admin.shelfiee.uz`. Unlike
  * scan-cover (`Access-Control-Allow-Origin: *`), this function can create
  * accounts, lock people out, and delete accounts outright, so the response
  * is only ever handed to an origin on this list rather than to anyone.
