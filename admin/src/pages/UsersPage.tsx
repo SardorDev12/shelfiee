@@ -26,7 +26,7 @@ const PAGE = 50;
 type Pending =
   | { kind: 'ban'; users: AdminUser[] }
   | { kind: 'unban'; user: AdminUser }
-  | { kind: 'delete'; user: AdminUser }
+  | { kind: 'delete'; users: AdminUser[] }
   | { kind: 'admin'; user: AdminUser };
 
 export function UsersPage({
@@ -124,8 +124,20 @@ export function UsersPage({
       const user = pending.user;
       void run(() => adminApi.setBan(user.user_id, false), 'User unbanned');
     } else if (pending.kind === 'delete') {
-      const user = pending.user;
-      void run(() => adminApi.deleteUser(user.user_id), 'Account deleted');
+      const targets = pending.users;
+      void run(async () => {
+        // One at a time, so a failure part-way says how many were already removed.
+        let removed = 0;
+        try {
+          for (const user of targets) {
+            await adminApi.deleteUser(user.user_id);
+            removed += 1;
+          }
+        } catch (cause) {
+          users.reload();
+          throw new Error(`${removed} of ${targets.length} deleted. ${errorMessage(cause)}`);
+        }
+      }, targets.length === 1 ? 'Account deleted' : `${targets.length} accounts deleted`);
     } else {
       const user = pending.user;
       void run(() => adminApi.setAdmin(user.user_id, !user.is_admin), user.is_admin ? 'Admin access removed' : 'Admin access granted');
@@ -145,6 +157,9 @@ export function UsersPage({
         <span style={{ flex: 1 }} />
         <button className="btn" onClick={() => setPending({ kind: 'ban', users: bulkUsers })}>
           Ban selected…
+        </button>
+        <button className="btn" onClick={() => setPending({ kind: 'delete', users: bulkUsers })}>
+          Delete selected…
         </button>
         <button className="btn g" onClick={() => setPicked(new Set())}>
           Clear
@@ -275,7 +290,7 @@ export function UsersPage({
                   Ban user…
                 </button>
               )}
-              <button className="btn" disabled={!canAct(open)} onClick={() => setPending({ kind: 'delete', user: open })}>
+              <button className="btn" disabled={!canAct(open)} onClick={() => setPending({ kind: 'delete', users: [open] })}>
                 Delete account…
               </button>
             </div>
@@ -301,11 +316,15 @@ export function UsersPage({
       ) : null}
       {pending?.kind === 'delete' ? (
         <ConfirmDialog
-          title={`Delete ${pending.user.display_name || displayEmail(pending.user.email)}?`}
-          body="This permanently deletes the account and everything in it. It cannot be undone."
-          confirmLabel="Delete account"
+          title={pending.users.length === 1 ? `Delete ${pending.users[0].display_name || displayEmail(pending.users[0].email)}?` : `Delete ${pending.users.length} accounts?`}
+          body={
+            pending.users.length === 1
+              ? 'This permanently deletes the account and everything in it. It cannot be undone.'
+              : `This permanently deletes ${pending.users.length} accounts and everything in them (${pending.users.reduce((sum, u) => sum + u.book_count, 0)} books in total). It cannot be undone.`
+          }
+          confirmLabel={pending.users.length === 1 ? 'Delete account' : 'Delete accounts'}
           danger
-          word="DELETE"
+          word={pending.users.length === 1 ? 'DELETE' : `DELETE ${pending.users.length}`}
           busy={busy}
           onCancel={() => setPending(null)}
           onConfirm={confirm}
