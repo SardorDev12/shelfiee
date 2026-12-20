@@ -534,6 +534,7 @@ export default function LibraryScreen() {
         }}
       >
       <FlatList
+        showsVerticalScrollIndicator={false}
         ref={listRef}
         key={viewMode === 'gallery' ? `gallery-${galleryColumns}` : 'list'}
         data={entries}

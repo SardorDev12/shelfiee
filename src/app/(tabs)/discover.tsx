@@ -194,6 +194,7 @@ export default function DiscoverScreen() {
         ) : (
           <>
           <FlatList
+            showsVerticalScrollIndicator={false}
             key={viewMode === 'gallery' ? `gallery-${galleryColumns}` : 'list'}
             data={listings}
             numColumns={viewMode === 'gallery' ? Math.max(galleryColumns, 1) : 1}

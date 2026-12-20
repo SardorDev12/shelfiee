@@ -107,6 +107,7 @@ export default function ReadingTrackerScreen() {
         {inProgress.length > 0 ? (
           <FlatList
             data={[]}
+            showsVerticalScrollIndicator={false}
             renderItem={() => null}
             onScroll={reportScrollTop}
             scrollEventThrottle={16}
