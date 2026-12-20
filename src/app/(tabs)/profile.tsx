@@ -20,6 +20,9 @@ import { THEME_MODES, useLayout, useTheme, type ThemeMode } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
+/** The moderation panel: a separate site for admin accounts. */
+const ADMIN_PANEL_URL = 'https://admin.shelfiee.uz';
+
 /**
  * Who you are (a card with your reading numbers) and the app's settings,
  * grouped by purpose: Account, Library, App, Help. On phones it is one column;
@@ -92,6 +95,9 @@ export default function ProfileScreen() {
     <Group title={t('profile.section.account')}>
       {isWide ? null : editRow}
       {securityRow}
+      {profile?.is_admin ? (
+        <Row icon="shield-checkmark-outline" tone="gold" label={t('profile.adminPanel')} value="admin.shelfiee.uz" onPress={() => void Linking.openURL(ADMIN_PANEL_URL)} />
+      ) : null}
     </Group>
   );
   const libraryGroup = (

@@ -663,6 +663,7 @@ export const ru: LocaleCatalogue = {
   'profile.stat.books': 'Книг',
   'profile.appearance.systemShort': 'Авто',
   'profile.sendInquiry': 'Отправить обращение',
+  'profile.adminPanel': 'Админ-панель',
   'profile.signOutConfirm': 'Выйти из аккаунта?',
   'profile.memberSince': 'Читатель с {{date}}',
 

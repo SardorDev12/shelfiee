@@ -1,14 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
 
 import { PasswordInput } from '../components/PasswordInput';
-import { Picker } from '../components/Picker';
+import { Avatar, Chip, ConfirmDialog, Drawer, Dropdown, Empty, Modal, Skeleton, useToast } from '../components/ui';
 import { adminApi, type AdminUser, type UserFilter, type UserSort } from '../lib/adminApi';
+import { errorMessage } from '../lib/format';
+import { useAsync, useDebounced } from '../lib/useAsync';
 
 const FILTERS: { value: UserFilter; label: string }[] = [
-  { value: 'all', label: 'All users' },
-  { value: 'admins', label: 'Admins' },
+  { value: 'all', label: 'All' },
   { value: 'banned', label: 'Banned' },
-  { value: 'regular', label: 'Regular users' },
+  { value: 'admins', label: 'Admins' },
+  { value: 'regular', label: 'Regular' },
 ];
 
 const SORTS: { value: UserSort; label: string }[] = [
@@ -19,160 +21,317 @@ const SORTS: { value: UserSort; label: string }[] = [
   { value: 'listings', label: 'Most listings' },
 ];
 
+const PAGE = 50;
+
+type Pending =
+  | { kind: 'ban'; users: AdminUser[] }
+  | { kind: 'unban'; user: AdminUser }
+  | { kind: 'delete'; user: AdminUser }
+  | { kind: 'admin'; user: AdminUser };
+
 export function UsersPage({
   currentUserId,
   onViewBooks,
+  seed,
 }: {
   currentUserId: string;
   onViewBooks: (user: AdminUser) => void;
+  seed: { query: string; n: number } | null;
 }) {
-  const [search, setSearch] = useState('');
+  const toast = useToast();
+  const [search, setSearch] = useState(seed?.query ?? '');
   const [filter, setFilter] = useState<UserFilter>('all');
   const [sort, setSort] = useState<UserSort>('newest');
-  const [users, setUsers] = useState<AdminUser[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [limit, setLimit] = useState(PAGE);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useState<AdminUser | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
   const [creating, setCreating] = useState(false);
-
-  function load(query: string) {
-    adminApi
-      .listUsers(query, filter, sort)
-      .then(setUsers)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)));
-  }
+  const [busy, setBusy] = useState(false);
+  const query = useDebounced(search.trim());
 
   useEffect(() => {
-    const timer = setTimeout(() => load(search.trim()), 300);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, filter, sort]);
+    if (seed) setSearch(seed.query);
+  }, [seed]);
+  useEffect(() => {
+    setLimit(PAGE);
+    setPicked(new Set());
+  }, [query, filter, sort]);
 
-  async function run(userId: string, action: () => Promise<unknown>) {
-    setBusyId(userId);
-    setError(null);
+  const users = useAsync(() => adminApi.listUsers(query, filter, sort, limit, 0), [query, filter, sort, limit]);
+  const rows = users.data;
+  const canAct = (user: AdminUser) => user.user_id !== currentUserId && !user.is_admin;
+  const selectable = (rows ?? []).filter(canAct);
+  const allPicked = selectable.length > 0 && selectable.every((u) => picked.has(u.user_id));
+
+  function toggle(id: string) {
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function run(work: () => Promise<unknown>, done: string, undo?: () => Promise<unknown>) {
+    setBusy(true);
     try {
-      await action();
-      load(search.trim());
+      await work();
+      toast(
+        done,
+        undo
+          ? {
+              action: {
+                label: 'Undo',
+                run: () =>
+                  void undo()
+                    .then(() => {
+                      toast('Undone');
+                      users.reload();
+                    })
+                    .catch((cause: unknown) => toast(errorMessage(cause), { error: true })),
+              },
+            }
+          : undefined
+      );
+      setPending(null);
+      setOpen(null);
+      setPicked(new Set());
+      users.reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      toast(errorMessage(cause), { error: true });
     } finally {
-      setBusyId(null);
+      setBusy(false);
     }
   }
 
-  function toggleAdmin(user: AdminUser) {
-    const verb = user.is_admin ? 'Remove admin access from' : 'Grant admin access to';
-    if (!confirm(`${verb} ${user.email}?`)) return;
-    run(user.user_id, () => adminApi.setAdmin(user.user_id, !user.is_admin));
+  function confirm() {
+    if (!pending) return;
+    if (pending.kind === 'ban') {
+      const targets = pending.users;
+      void run(
+        async () => {
+          for (const user of targets) await adminApi.setBan(user.user_id, true);
+        },
+        targets.length === 1 ? `${targets[0].display_name || targets[0].email} banned` : `${targets.length} users banned`,
+        async () => {
+          for (const user of targets) await adminApi.setBan(user.user_id, false);
+        }
+      );
+    } else if (pending.kind === 'unban') {
+      const user = pending.user;
+      void run(() => adminApi.setBan(user.user_id, false), 'User unbanned');
+    } else if (pending.kind === 'delete') {
+      const user = pending.user;
+      void run(() => adminApi.deleteUser(user.user_id), 'Account deleted');
+    } else {
+      const user = pending.user;
+      void run(() => adminApi.setAdmin(user.user_id, !user.is_admin), user.is_admin ? 'Admin access removed' : 'Admin access granted');
+    }
   }
 
-  function toggleBan(user: AdminUser) {
-    const verb = user.is_banned ? 'Unban' : 'Ban';
-    if (!confirm(`${verb} ${user.email}? ${user.is_banned ? '' : 'They will not be able to sign in.'}`)) return;
-    run(user.user_id, () => adminApi.setBan(user.user_id, !user.is_banned));
-  }
-
-  function remove(user: AdminUser) {
-    if (!confirm(`Permanently delete ${user.email}'s account and everything in it? This cannot be undone.`)) return;
-    run(user.user_id, () => adminApi.deleteUser(user.user_id));
-  }
+  const bulkUsers = selectable.filter((u) => picked.has(u.user_id));
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input
-            className="input"
-            placeholder="Search by name or email…"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            style={{ maxWidth: 360 }}
-          />
-          <Picker label="Show" value={filter} options={FILTERS} onChange={setFilter} />
-          <Picker label="Sort" value={sort} options={SORTS} onChange={setSort} />
-        </div>
-        <button className="button button-primary" onClick={() => setCreating(true)}>
-          + New admin
+    <>
+      <p className="sub">Find a person, see their activity, act on the account.</p>
+      <div className={`bulk${picked.size ? ' on' : ''}`}>
+        <b>{picked.size} selected</b>
+        <span style={{ flex: 1 }} />
+        <button className="btn" onClick={() => setPending({ kind: 'ban', users: bulkUsers })}>
+          Ban selected…
+        </button>
+        <button className="btn g" onClick={() => setPicked(new Set())}>
+          Clear
         </button>
       </div>
+      <div className="toolbar">
+        <input className="in" placeholder="Search name or email" aria-label="Search users" value={search} onChange={(e) => setSearch(e.target.value)} />
+        {FILTERS.map((item) => (
+          <button key={item.value} className="pill" aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>
+            {item.label}
+          </button>
+        ))}
+        <span className="right">
+          <Dropdown label="Sort" value={sort} options={SORTS} onChange={setSort} />
+          <button className="btn p" onClick={() => setCreating(true)}>
+            + New admin
+          </button>
+        </span>
+      </div>
+      {users.error ? <p className="err">{users.error}</p> : null}
+      <div className="card tw">
+        {!rows ? (
+          <Skeleton rows={6} />
+        ) : rows.length === 0 ? (
+          <Empty title="No users match">Try another search or filter.</Empty>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th className="c">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all"
+                    checked={allPicked}
+                    onChange={() => setPicked(allPicked ? new Set() : new Set(selectable.map((u) => u.user_id)))}
+                  />
+                </th>
+                <th>User</th>
+                <th>Status</th>
+                <th>Books</th>
+                <th>Listings</th>
+                <th>Joined</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((user) => (
+                <tr key={user.user_id} onClick={() => setOpen(user)}>
+                  <td className="c" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${user.display_name || user.email}`}
+                      disabled={!canAct(user)}
+                      checked={picked.has(user.user_id)}
+                      onChange={() => toggle(user.user_id)}
+                    />
+                  </td>
+                  <td>
+                    <div className="u">
+                      <Avatar name={user.display_name || user.email} />
+                      <div>
+                        <b>{user.display_name || '—'}</b>
+                        <div className="muted">{user.email}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    {user.is_admin ? <Chip tone="p">Admin</Chip> : null} {user.is_banned ? <Chip tone="d">Banned</Chip> : null}
+                    {!user.is_admin && !user.is_banned ? <Chip tone="o">Active</Chip> : null}
+                  </td>
+                  <td>{user.book_count}</td>
+                  <td>{user.listing_count}</td>
+                  <td>{new Date(user.created_at).toLocaleDateString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {rows && rows.length >= limit ? (
+          <div className="more">
+            <button className="btn" onClick={() => setLimit(limit + PAGE)} disabled={users.loading}>
+              {users.loading ? 'Loading…' : 'Load more'}
+            </button>
+          </div>
+        ) : null}
+      </div>
 
+      {open ? (
+        <Drawer label="User details" onClose={() => setOpen(null)}>
+          <div className="u">
+            <Avatar name={open.display_name || open.email} large />
+            <div>
+              <b style={{ fontSize: 16 }}>{open.display_name || '—'}</b>
+              <div className="muted">{open.email}</div>
+            </div>
+          </div>
+          <div>
+            {open.is_admin ? <Chip tone="p">Admin</Chip> : null} {open.is_banned ? <Chip tone="d">Banned</Chip> : null}
+            {!open.is_admin && !open.is_banned ? <Chip tone="o">Active</Chip> : null}
+          </div>
+          <div className="kpis">
+            <div className="card k">
+              <small>Books</small>
+              <b>{open.book_count}</b>
+            </div>
+            <div className="card k">
+              <small>Listings</small>
+              <b>{open.listing_count}</b>
+            </div>
+          </div>
+          <div className="muted">Joined {new Date(open.created_at).toLocaleDateString()}</div>
+          <div className="acts">
+            <button className="btn" disabled={open.book_count === 0} onClick={() => onViewBooks(open)}>
+              View their books
+            </button>
+            <button className="btn" disabled={open.user_id === currentUserId && open.is_admin} onClick={() => setPending({ kind: 'admin', user: open })}>
+              {open.is_admin ? 'Remove admin access…' : 'Make admin…'}
+            </button>
+          </div>
+          <div>
+            <div className="label">Danger zone</div>
+            <div className="acts">
+              {open.is_banned ? (
+                <button className="btn" disabled={!canAct(open)} onClick={() => setPending({ kind: 'unban', user: open })}>
+                  Unban…
+                </button>
+              ) : (
+                <button className="btn d" disabled={!canAct(open)} onClick={() => setPending({ kind: 'ban', users: [open] })}>
+                  Ban user…
+                </button>
+              )}
+              <button className="btn" disabled={!canAct(open)} onClick={() => setPending({ kind: 'delete', user: open })}>
+                Delete account…
+              </button>
+            </div>
+            {!canAct(open) ? <div className="muted" style={{ marginTop: 6, fontSize: 12 }}>Admins and your own account cannot be banned or deleted here.</div> : null}
+          </div>
+        </Drawer>
+      ) : null}
+
+      {pending?.kind === 'ban' ? (
+        <ConfirmDialog
+          title={pending.users.length === 1 ? `Ban ${pending.users[0].display_name || pending.users[0].email}?` : `Ban ${pending.users.length} users?`}
+          body="They cannot sign in until you unban them. This is recorded in the audit log, and you can undo it right after."
+          confirmLabel={pending.users.length === 1 ? 'Ban user' : 'Ban users'}
+          danger
+          word={pending.users.length === 1 ? 'BAN' : `BAN ${pending.users.length}`}
+          busy={busy}
+          onCancel={() => setPending(null)}
+          onConfirm={confirm}
+        />
+      ) : null}
+      {pending?.kind === 'unban' ? (
+        <ConfirmDialog title={`Unban ${pending.user.display_name || pending.user.email}?`} body="They can sign in again." confirmLabel="Unban" busy={busy} onCancel={() => setPending(null)} onConfirm={confirm} />
+      ) : null}
+      {pending?.kind === 'delete' ? (
+        <ConfirmDialog
+          title={`Delete ${pending.user.display_name || pending.user.email}?`}
+          body="This permanently deletes the account and everything in it. It cannot be undone."
+          confirmLabel="Delete account"
+          danger
+          word="DELETE"
+          busy={busy}
+          onCancel={() => setPending(null)}
+          onConfirm={confirm}
+        />
+      ) : null}
+      {pending?.kind === 'admin' ? (
+        <ConfirmDialog
+          title={pending.user.is_admin ? `Remove admin access from ${pending.user.email}?` : `Make ${pending.user.email} an admin?`}
+          body={pending.user.is_admin ? 'They keep their account but lose access to this panel.' : 'They get full access to this panel, including bans and deletions.'}
+          confirmLabel={pending.user.is_admin ? 'Remove access' : 'Make admin'}
+          danger={!pending.user.is_admin}
+          busy={busy}
+          onCancel={() => setPending(null)}
+          onConfirm={confirm}
+        />
+      ) : null}
       {creating ? (
-        <CreateAdminForm
+        <CreateAdminDialog
           onDone={() => {
             setCreating(false);
-            load(search.trim());
+            toast('Admin account created');
+            users.reload();
           }}
           onCancel={() => setCreating(false)}
         />
       ) : null}
-
-      {error ? <p style={{ color: 'var(--danger)' }}>{error}</p> : null}
-      {!users ? (
-        <p className="text-muted">Loading…</p>
-      ) : users.length === 0 ? (
-        <p className="text-muted">No users match.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr style={{ textAlign: 'left', fontSize: 13, color: 'var(--text-muted)' }}>
-              <th style={cellStyle}>User</th>
-              <th style={cellStyle}>Books</th>
-              <th style={cellStyle}>Status</th>
-              <th style={cellStyle}>Joined</th>
-              <th style={cellStyle}></th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((user) => {
-              const busy = busyId === user.user_id;
-              const isSelf = user.user_id === currentUserId;
-              return (
-                <tr key={user.user_id} style={{ borderTop: '1px solid var(--border)' }}>
-                  <td style={cellStyle}>
-                    <div style={{ fontWeight: 600 }}>{user.display_name || '—'}</div>
-                    <div className="text-muted" style={{ fontSize: 12 }}>
-                      {user.email}
-                    </div>
-                  </td>
-                  <td style={cellStyle}>
-                    {user.book_count} ({user.listing_count} listed)
-                  </td>
-                  <td style={cellStyle}>
-                    {user.is_admin ? <span className="badge badge-success">Admin</span> : null}{' '}
-                    {user.is_banned ? <span className="badge badge-danger">Banned</span> : null}
-                  </td>
-                  <td style={cellStyle}>{new Date(user.created_at).toLocaleDateString()}</td>
-                  <td style={cellStyle}>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <button className="button" disabled={user.book_count === 0} onClick={() => onViewBooks(user)}>
-                        Books
-                      </button>
-                      <button className="button" disabled={busy || (isSelf && user.is_admin)} onClick={() => toggleAdmin(user)}>
-                        {user.is_admin ? 'Demote' : 'Promote'}
-                      </button>
-                      <button className="button" disabled={busy || isSelf || user.is_admin} onClick={() => toggleBan(user)}>
-                        {user.is_banned ? 'Unban' : 'Ban'}
-                      </button>
-                      <button
-                        className="button button-danger"
-                        disabled={busy || isSelf || user.is_admin}
-                        onClick={() => remove(user)}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      )}
-    </div>
+    </>
   );
 }
 
-function CreateAdminForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+function CreateAdminDialog({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -187,37 +346,38 @@ function CreateAdminForm({ onDone, onCancel }: { onDone: () => void; onCancel: (
       await adminApi.createAdmin(email.trim(), password, displayName.trim());
       onDone();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(errorMessage(cause));
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <form onSubmit={submit} className="card" style={{ display: 'grid', gap: 8, maxWidth: 360 }}>
-      <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
-        Email
-        <input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      </label>
-      <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
-        Display name
-        <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-      </label>
-      <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
-        Password (12+ characters)
-        <PasswordInput minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
-      </label>
-      {error ? <p style={{ margin: 0, fontSize: 13, color: 'var(--danger)' }}>{error}</p> : null}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="submit" className="button button-primary" disabled={submitting}>
-          {submitting ? 'Creating…' : 'Create admin'}
-        </button>
-        <button type="button" className="button" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    <Modal label="New admin" onClose={onCancel}>
+      <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
+        <h3>New admin</h3>
+        <label className="f">
+          Email
+          <input className="in" type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label className="f">
+          Display name
+          <input className="in" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+        </label>
+        <label className="f">
+          Password (12+ characters)
+          <PasswordInput minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        {error ? <p className="err" style={{ padding: 0 }}>{error}</p> : null}
+        <div className="acts" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" className="btn" onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="submit" className="btn p" disabled={submitting}>
+            {submitting ? 'Creating…' : 'Create admin'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
-
-const cellStyle = { padding: '8px 10px' };

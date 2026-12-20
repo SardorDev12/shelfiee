@@ -26,23 +26,26 @@ export function LoginScreen({ notice }: { notice?: string }) {
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24 }}>
-      <form onSubmit={handleSubmit} className="card" style={{ width: 340, display: 'grid', gap: 14 }}>
-        <div>
+    <div className="login">
+      <form onSubmit={handleSubmit} className="card pad">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span className="logo" />
+          <div>
           <h1 style={{ fontSize: 20, margin: 0 }}>Shelfiee admin</h1>
           <p className="text-muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
             Sign in with an admin account.
           </p>
+          </div>
         </div>
 
         {notice ? (
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--warning)' }}>{notice}</p>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--warn)' }}>{notice}</p>
         ) : null}
 
-        <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
+        <label className="f">
           Email
           <input
-            className="input"
+            className="in"
             type="email"
             autoComplete="username"
             autoFocus
@@ -52,7 +55,7 @@ export function LoginScreen({ notice }: { notice?: string }) {
           />
         </label>
 
-        <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
+        <label className="f">
           Password
           <PasswordInput
             autoComplete="current-password"
@@ -64,7 +67,7 @@ export function LoginScreen({ notice }: { notice?: string }) {
 
         {error ? <p style={{ margin: 0, fontSize: 13, color: 'var(--danger)' }}>{error}</p> : null}
 
-        <button type="submit" className="button button-primary" disabled={submitting}>
+        <button type="submit" className="btn p" disabled={submitting}>
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
       </form>

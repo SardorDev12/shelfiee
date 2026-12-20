@@ -1,135 +1,211 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { Picker } from '../components/Picker';
+import { Chip, ConfirmDialog, Empty, Skeleton, useToast } from '../components/ui';
 import { adminApi, type AdminReport } from '../lib/adminApi';
+import { errorMessage, humanize, timeAgo } from '../lib/format';
+import { useAsync } from '../lib/useAsync';
 
-// Reports come back all at once (no paging), so these are applied in the browser.
-type ReportStatus = 'all' | 'open' | 'resolved';
-type ReportSort = 'newest' | 'oldest';
+type Filter = 'open' | 'resolved';
 
-const STATUSES: { value: ReportStatus; label: string }[] = [
-  { value: 'all', label: 'Open and resolved' },
-  { value: 'open', label: 'Open only' },
-  { value: 'resolved', label: 'Resolved only' },
-];
+export function ReportsPage({ onChanged }: { onChanged: () => void }) {
+  const toast = useToast();
+  const reports = useAsync(() => adminApi.listReports(), []);
+  const [filter, setFilter] = useState<Filter>('open');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [banning, setBanning] = useState<AdminReport | null>(null);
 
-const SORTS: { value: ReportSort; label: string }[] = [
-  { value: 'newest', label: 'Newest first' },
-  { value: 'oldest', label: 'Oldest first' },
-];
+  const all = reports.data ?? [];
+  const open = useMemo(() => all.filter((r) => !r.resolved_at).sort((a, b) => a.created_at.localeCompare(b.created_at)), [all]);
+  const resolved = useMemo(() => all.filter((r) => r.resolved_at).sort((a, b) => b.created_at.localeCompare(a.created_at)), [all]);
+  const list = filter === 'open' ? open : resolved;
+  const selected = list.find((r) => r.report_id === selectedId) ?? list[0] ?? null;
 
-export function ReportsPage() {
-  const [reports, setReports] = useState<AdminReport[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [resolvingId, setResolvingId] = useState<string | null>(null);
-  const [status, setStatus] = useState<ReportStatus>('all');
-  const [sort, setSort] = useState<ReportSort>('newest');
+  const finish = useCallback(() => {
+    reports.reload();
+    onChanged();
+  }, [reports, onChanged]);
 
-  function load() {
-    adminApi
-      .listReports()
-      .then(setReports)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)));
-  }
-
-  useEffect(load, []);
-
-  async function resolve(reportId: string) {
-    setResolvingId(reportId);
+  async function run(work: () => Promise<unknown>, done: string, undo?: () => Promise<unknown>) {
+    setBusy(true);
     try {
-      await adminApi.resolveReport(reportId);
-      load();
+      await work();
+      toast(
+        done,
+        undo
+          ? {
+              action: {
+                label: 'Undo',
+                run: () =>
+                  void undo()
+                    .then(() => {
+                      toast('Undone');
+                      finish();
+                    })
+                    .catch((cause: unknown) => toast(errorMessage(cause), { error: true })),
+              },
+            }
+          : undefined
+      );
+      finish();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      toast(errorMessage(cause), { error: true });
     } finally {
-      setResolvingId(null);
+      setBusy(false);
     }
   }
 
-  if (error) return <p style={{ color: 'var(--danger)' }}>{error}</p>;
-  if (!reports) return <p className="text-muted">Loading…</p>;
-
-  const sorted = [...reports].sort((a, b) =>
-    sort === 'oldest' ? a.created_at.localeCompare(b.created_at) : b.created_at.localeCompare(a.created_at)
+  const resolve = useCallback(
+    (report: AdminReport) => {
+      if (busy || report.resolved_at) return;
+      const index = open.findIndex((r) => r.report_id === report.report_id);
+      const next = open[index + 1] ?? open[index - 1];
+      void run(() => adminApi.resolveReport(report.report_id), 'Report resolved').then(() => setSelectedId(next?.report_id ?? null));
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [busy, open]
   );
-  const open = status === 'resolved' ? [] : sorted.filter((r) => !r.resolved_at);
-  const resolved = status === 'open' ? [] : sorted.filter((r) => r.resolved_at);
+
+  // J / K move through the queue, R resolves the selected report.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement;
+      if (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || event.metaKey || event.ctrlKey) return;
+      const index = selected ? list.findIndex((r) => r.report_id === selected.report_id) : -1;
+      if (event.key === 'j') setSelectedId(list[Math.min(list.length - 1, index + 1)]?.report_id ?? null);
+      if (event.key === 'k') setSelectedId(list[Math.max(0, index - 1)]?.report_id ?? null);
+      if (event.key === 'r' && selected && filter === 'open') resolve(selected);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [list, selected, filter, resolve]);
+
+  const ownerHistory = selected ? all.filter((r) => r.owner_id === selected.owner_id && r.report_id !== selected.report_id) : [];
 
   return (
-    <div style={{ display: 'grid', gap: 24 }}>
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-        <Picker label="Show" value={status} options={STATUSES} onChange={setStatus} />
-        <Picker label="Sort" value={sort} options={SORTS} onChange={setSort} />
+    <>
+      <p className="sub">Work from the top. Each report shows what was reported, who reported it and the seller’s history.</p>
+      <div className="toolbar">
+        <button className="pill" aria-pressed={filter === 'open'} onClick={() => setFilter('open')}>
+          Open {open.length}
+        </button>
+        <button className="pill" aria-pressed={filter === 'resolved'} onClick={() => setFilter('resolved')}>
+          Resolved {resolved.length}
+        </button>
+        <span className="muted right">{filter === 'open' ? 'Oldest first' : 'Newest first'}</span>
       </div>
-
-      {status === 'resolved' ? null : (
-        <section>
-          <h2 style={{ fontSize: 16 }}>Open ({open.length})</h2>
-          {open.length === 0 ? (
-            <p className="text-muted">No open reports.</p>
-          ) : (
-            <div style={{ display: 'grid', gap: 10 }}>
-              {open.map((report) => (
-                <ReportCard
+      {reports.error ? <p className="err">{reports.error}</p> : null}
+      {!reports.data ? (
+        <div className="card">
+          <Skeleton rows={5} />
+        </div>
+      ) : (
+        <div className="split">
+          <div className="card" style={{ overflow: 'hidden' }} role="listbox" aria-label="Reports">
+            {list.length === 0 ? (
+              <Empty title={filter === 'open' ? 'All caught up' : 'Nothing resolved yet'}>
+                {filter === 'open' ? 'New reports appear here and as a count in the sidebar.' : null}
+              </Empty>
+            ) : (
+              list.map((report) => (
+                <button
                   key={report.report_id}
-                  report={report}
-                  onResolve={() => resolve(report.report_id)}
-                  resolving={resolvingId === report.report_id}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+                  className="qi"
+                  role="option"
+                  aria-selected={selected?.report_id === report.report_id}
+                  onClick={() => setSelectedId(report.report_id)}
+                >
+                  <div className="t">
+                    <Chip tone={report.resolved_at ? 'o' : 'w'}>{report.resolved_at ? 'Resolved' : humanize(report.reason)}</Chip>
+                    <small>{timeAgo(report.created_at)}</small>
+                  </div>
+                  <b>{report.book_title}</b>
+                  <small>
+                    Listed by {report.owner_name} · reported by {report.reporter_name}
+                  </small>
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="card detail">
+            {!selected ? (
+              <Empty title="Select a report" />
+            ) : (
+              <>
+                <div className="acts">
+                  <h3 style={{ fontSize: 17 }}>{selected.book_title}</h3>
+                  <Chip tone={selected.resolved_at ? 'o' : 'w'}>{selected.resolved_at ? 'Resolved' : humanize(selected.reason)}</Chip>
+                </div>
+                <div className="ctx" style={{ gridTemplateColumns: '1fr' }}>
+                  <div>
+                    <b>{selected.book_title}</b>
+                    <div className="muted">Availability: {selected.availability_type}</div>
+                    <div className="muted">Listed by {selected.owner_name}</div>
+                  </div>
+                </div>
+                <div>
+                  <div className="label">What the reporter said</div>
+                  {selected.details ? <div className="quote">{selected.details}</div> : <div className="muted">No details were added.</div>}
+                  <div className="muted" style={{ marginTop: 6, fontSize: 12 }}>
+                    {selected.reporter_name} · {new Date(selected.created_at).toLocaleString()}
+                  </div>
+                </div>
+                <div>
+                  <div className="label">Seller history</div>
+                  <div className="muted">
+                    {ownerHistory.length === 0
+                      ? 'No other reports on this seller.'
+                      : `${ownerHistory.length} other report${ownerHistory.length === 1 ? '' : 's'} on ${selected.owner_name}: ${ownerHistory.filter((r) => !r.resolved_at).length} open, ${ownerHistory.filter((r) => r.resolved_at).length} resolved.`}
+                  </div>
+                </div>
+                {!selected.resolved_at ? (
+                  <div className="acts">
+                    <button className="btn p" disabled={busy} onClick={() => resolve(selected)}>
+                      Resolve · keep it listed
+                    </button>
+                    <button
+                      className="btn"
+                      disabled={busy}
+                      onClick={() => void run(async () => {
+                        await adminApi.unlist(selected.user_book_id);
+                        await adminApi.resolveReport(selected.report_id);
+                      }, 'Taken off discovery and resolved')}
+                    >
+                      Unlist and resolve
+                    </button>
+                    <button className="btn d" disabled={busy} onClick={() => setBanning(selected)}>
+                      Ban seller…
+                    </button>
+                    <span className="hint">
+                      <kbd>R</kbd> resolve · <kbd>J</kbd> <kbd>K</kbd> move
+                    </span>
+                  </div>
+                ) : null}
+              </>
+            )}
+          </div>
+        </div>
       )}
 
-      {status === 'resolved' && resolved.length === 0 ? <p className="text-muted">No resolved reports.</p> : null}
-
-      {resolved.length > 0 ? (
-        <section>
-          <h2 style={{ fontSize: 16 }}>Resolved ({resolved.length})</h2>
-          <div style={{ display: 'grid', gap: 10 }}>
-            {resolved.map((report) => (
-              <ReportCard key={report.report_id} report={report} onResolve={() => {}} resolving={false} />
-            ))}
-          </div>
-        </section>
+      {banning ? (
+        <ConfirmDialog
+          title={`Ban ${banning.owner_name}?`}
+          body="They are signed out and cannot sign in again until you unban them. This is recorded in the audit log."
+          confirmLabel="Ban user"
+          danger
+          word="BAN"
+          busy={busy}
+          onCancel={() => setBanning(null)}
+          onConfirm={() => {
+            const report = banning;
+            void run(async () => {
+              await adminApi.setBan(report.owner_id, true);
+              await adminApi.resolveReport(report.report_id);
+            }, `${report.owner_name} banned and the report resolved`, () => adminApi.setBan(report.owner_id, false)).then(() => setBanning(null));
+          }}
+        />
       ) : null}
-    </div>
-  );
-}
-
-function ReportCard({
-  report,
-  onResolve,
-  resolving,
-}: {
-  report: AdminReport;
-  onResolve: () => void;
-  resolving: boolean;
-}) {
-  return (
-    <div className="card" style={{ display: 'grid', gap: 6 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-        <strong>{report.book_title}</strong>
-        <span className={`badge ${report.resolved_at ? 'badge-success' : 'badge-warning'}`}>
-          {report.resolved_at ? 'Resolved' : report.reason}
-        </span>
-      </div>
-
-      {report.details ? <p style={{ margin: 0 }}>{report.details}</p> : null}
-
-      <p className="text-muted" style={{ margin: 0, fontSize: 13 }}>
-        Reported by {report.reporter_name} · Listing owner: {report.owner_name} ·{' '}
-        {new Date(report.created_at).toLocaleString()}
-      </p>
-
-      {!report.resolved_at ? (
-        <div>
-          <button className="button" disabled={resolving} onClick={onResolve}>
-            {resolving ? 'Marking resolved…' : 'Mark resolved'}
-          </button>
-        </div>
-      ) : null}
-    </div>
+    </>
   );
 }

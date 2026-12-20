@@ -19,7 +19,7 @@ export function PasswordInput({
       <input
         {...rest}
         type={visible ? 'text' : 'password'}
-        className={className ?? 'input'}
+        className={className ?? 'in'}
         style={{ paddingRight: 34, width: '100%', boxSizing: 'border-box', ...style }}
       />
       <button

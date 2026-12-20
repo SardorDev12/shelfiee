@@ -1,10 +1,12 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 
-import { Picker } from '../components/Picker';
+import { Chip, ConfirmDialog, Cover, Dropdown, Empty, Skeleton, useToast } from '../components/ui';
 import { adminApi, type AdminListing, type ListingFilter, type ListingSort } from '../lib/adminApi';
+import { errorMessage, money } from '../lib/format';
+import { useAsync, useDebounced } from '../lib/useAsync';
 
 const FILTERS: { value: ListingFilter; label: string }[] = [
-  { value: 'all', label: 'All listings' },
+  { value: 'all', label: 'All' },
   { value: 'exchange', label: 'Exchange' },
   { value: 'sale', label: 'Sale' },
   { value: 'reported', label: 'Reported' },
@@ -19,114 +21,124 @@ const SORTS: { value: ListingSort; label: string }[] = [
   { value: 'reports', label: 'Most reports' },
 ];
 
-export function ListingsPage() {
-  const [search, setSearch] = useState('');
+const PAGE = 50;
+
+export function ListingsPage({ seed }: { seed: { query: string; n: number } | null }) {
+  const toast = useToast();
+  const [search, setSearch] = useState(seed?.query ?? '');
   const [filter, setFilter] = useState<ListingFilter>('all');
   const [sort, setSort] = useState<ListingSort>('newest');
-  const [listings, setListings] = useState<AdminListing[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
-
-  function load(query: string) {
-    adminApi
-      .listListings(query, filter, sort)
-      .then(setListings)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)));
-  }
+  const [limit, setLimit] = useState(PAGE);
+  const [removing, setRemoving] = useState<AdminListing | null>(null);
+  const [busy, setBusy] = useState(false);
+  const query = useDebounced(search.trim());
 
   useEffect(() => {
-    const timer = setTimeout(() => load(search.trim()), 300);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, filter, sort]);
+    if (seed) setSearch(seed.query);
+  }, [seed]);
+  useEffect(() => setLimit(PAGE), [query, filter, sort]);
+
+  const listings = useAsync(() => adminApi.listListings(query, filter, sort, limit, 0), [query, filter, sort, limit]);
+  const rows = listings.data;
 
   async function unlist(listing: AdminListing) {
-    if (!confirm(`Take "${listing.title}" off discovery? It stays in ${listing.owner_name}'s library.`)) return;
-    setBusyId(listing.user_book_id);
+    setBusy(true);
     try {
       await adminApi.unlist(listing.user_book_id);
-      load(search.trim());
+      toast(`“${listing.title}” is off discovery`);
+      setRemoving(null);
+      listings.reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      toast(errorMessage(cause), { error: true });
     } finally {
-      setBusyId(null);
+      setBusy(false);
     }
   }
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-        <input
-          className="input"
-          placeholder="Search by title or owner name…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          style={{ maxWidth: 360 }}
-        />
-        <Picker label="Show" value={filter} options={FILTERS} onChange={setFilter} />
-        <Picker label="Sort" value={sort} options={SORTS} onChange={setSort} />
+    <>
+      <p className="sub">Everything people have put up for exchange or sale.</p>
+      <div className="toolbar">
+        <input className="in" placeholder="Search by title or seller" aria-label="Search listings" value={search} onChange={(e) => setSearch(e.target.value)} />
+        {FILTERS.map((item) => (
+          <button key={item.value} className="pill" aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>
+            {item.label}
+          </button>
+        ))}
+        <span className="right">
+          <Dropdown label="Sort" value={sort} options={SORTS} onChange={setSort} />
+        </span>
+      </div>
+      {listings.error ? <p className="err">{listings.error}</p> : null}
+      <div className="card tw">
+        {!rows ? (
+          <Skeleton rows={6} />
+        ) : rows.length === 0 ? (
+          <Empty title="No listings match">Try another search or filter.</Empty>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Book</th>
+                <th>Type</th>
+                <th>Seller</th>
+                <th>Listed</th>
+                <th>Reports</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((listing) => (
+                <tr key={listing.user_book_id} style={{ cursor: 'default' }}>
+                  <td>
+                    <div className="u">
+                      <Cover url={listing.cover_url} />
+                      <div>
+                        <b>{listing.title}</b>
+                        <div className="muted">{listing.authors.join(', ') || '—'}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <Chip tone="p">{listing.availability_type}</Chip>
+                    {listing.sale_price ? <div className="muted">{money(listing.sale_price)}</div> : null}
+                  </td>
+                  <td>
+                    {listing.owner_name}
+                    <div className="muted">{listing.owner_email}</div>
+                  </td>
+                  <td>{listing.listed_at ? new Date(listing.listed_at).toLocaleDateString() : '—'}</td>
+                  <td>{listing.open_report_count > 0 ? <Chip tone="d">{listing.open_report_count} open</Chip> : <span className="muted">—</span>}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <button className="btn" onClick={() => setRemoving(listing)}>
+                      Unlist
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {rows && rows.length >= limit ? (
+          <div className="more">
+            <button className="btn" onClick={() => setLimit(limit + PAGE)} disabled={listings.loading}>
+              {listings.loading ? 'Loading…' : 'Load more'}
+            </button>
+          </div>
+        ) : null}
       </div>
 
-      {error ? <p style={{ color: 'var(--danger)' }}>{error}</p> : null}
-      {!listings ? (
-        <p className="text-muted">Loading…</p>
-      ) : listings.length === 0 ? (
-        <p className="text-muted">No listings match.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr style={{ textAlign: 'left', fontSize: 13, color: 'var(--text-muted)' }}>
-              <th style={cellStyle}>Book</th>
-              <th style={cellStyle}>Type</th>
-              <th style={cellStyle}>Owner</th>
-              <th style={cellStyle}>Reports</th>
-              <th style={cellStyle}>Listed</th>
-              <th style={cellStyle}></th>
-            </tr>
-          </thead>
-          <tbody>
-            {listings.map((listing) => (
-              <tr key={listing.user_book_id} style={{ borderTop: '1px solid var(--border)' }}>
-                <td style={cellStyle}>
-                  <div style={{ fontWeight: 600 }}>{listing.title}</div>
-                  <div className="text-muted" style={{ fontSize: 12 }}>
-                    {listing.authors.join(', ')}
-                  </div>
-                </td>
-                <td style={cellStyle}>
-                  {listing.availability_type}
-                  {listing.sale_price ? ` · ${listing.sale_price}` : ''}
-                </td>
-                <td style={cellStyle}>
-                  <div>{listing.owner_name}</div>
-                  <div className="text-muted" style={{ fontSize: 12 }}>
-                    {listing.owner_email}
-                  </div>
-                </td>
-                <td style={cellStyle}>
-                  {listing.open_report_count > 0 ? (
-                    <span className="badge badge-warning">{listing.open_report_count}</span>
-                  ) : (
-                    <span className="text-muted">—</span>
-                  )}
-                </td>
-                <td style={cellStyle}>{listing.listed_at ? new Date(listing.listed_at).toLocaleDateString() : '—'}</td>
-                <td style={cellStyle}>
-                  <button
-                    className="button button-danger"
-                    disabled={busyId === listing.user_book_id}
-                    onClick={() => unlist(listing)}
-                  >
-                    {busyId === listing.user_book_id ? 'Removing…' : 'Unlist'}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
+      {removing ? (
+        <ConfirmDialog
+          title={`Unlist “${removing.title}”?`}
+          body={`It leaves discovery but stays in ${removing.owner_name}'s library. This is recorded in the audit log.`}
+          confirmLabel="Unlist"
+          danger
+          busy={busy}
+          onCancel={() => setRemoving(null)}
+          onConfirm={() => void unlist(removing)}
+        />
+      ) : null}
+    </>
   );
 }
-
-const cellStyle: CSSProperties = { padding: '8px 10px' };

@@ -643,6 +643,7 @@ export const en = {
   'profile.stat.books': 'Books',
   'profile.appearance.systemShort': 'Auto',
   'profile.sendInquiry': 'Send an inquiry',
+  'profile.adminPanel': 'Admin panel',
   'profile.signOutConfirm': 'Sign out of this account?',
   'profile.memberSince': 'Reader since {{date}}',
 

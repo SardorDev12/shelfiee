@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 
-import { Picker } from '../components/Picker';
+import { Chip, ConfirmDialog, Cover, Drawer, Dropdown, Empty, Skeleton, useToast } from '../components/ui';
 import { adminApi, type AdminBook, type BookFilter, type BookSort, type BookUpdate } from '../lib/adminApi';
+import { errorMessage } from '../lib/format';
+import { useAsync, useDebounced } from '../lib/useAsync';
 
 const FILTERS: { value: BookFilter; label: string }[] = [
-  { value: 'all', label: 'All books' },
-  { value: 'no_cover', label: 'Missing cover' },
-  { value: 'no_authors', label: 'Missing author' },
+  { value: 'all', label: 'All' },
+  { value: 'no_cover', label: 'No cover' },
+  { value: 'no_authors', label: 'No author' },
 ];
 
 const SORTS: { value: BookSort; label: string }[] = [
@@ -14,131 +16,161 @@ const SORTS: { value: BookSort; label: string }[] = [
   { value: 'title_desc', label: 'Title Z–A' },
   { value: 'newest', label: 'Recently added' },
   { value: 'oldest', label: 'Oldest added' },
-  { value: 'year_desc', label: 'Publication year: newest' },
-  { value: 'year_asc', label: 'Publication year: oldest' },
+  { value: 'year_desc', label: 'Year: newest' },
+  { value: 'year_asc', label: 'Year: oldest' },
 ];
+
+const PAGE = 50;
 
 export type BookOwner = { id: string; name: string };
 
-export function BooksPage({ owner, onClearOwner }: { owner: BookOwner | null; onClearOwner: () => void }) {
-  const [search, setSearch] = useState('');
+export function BooksPage({
+  owner,
+  onClearOwner,
+  seed,
+}: {
+  owner: BookOwner | null;
+  onClearOwner: () => void;
+  seed: { query: string; n: number } | null;
+}) {
+  const toast = useToast();
+  const [search, setSearch] = useState(seed?.query ?? '');
   const [filter, setFilter] = useState<BookFilter>('all');
   const [sort, setSort] = useState<BookSort>('title');
-  const [books, setBooks] = useState<AdminBook[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-
-  function load(query: string) {
-    // Every copy across every user, not just listed ones — see
-    // 0031_admin_list_books.sql for why this needs an admin RPC now
-    // (catalog rows live on user_books, RLS-scoped to their own owner,
-    // unlike the old public-readable `books` table this used to query
-    // directly).
-    adminApi
-      .listBooks(query, filter, sort, owner?.id ?? null)
-      .then(setBooks)
-      .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
-  }
+  const [limit, setLimit] = useState(PAGE);
+  const [editing, setEditing] = useState<AdminBook | null>(null);
+  const [deleting, setDeleting] = useState<AdminBook | null>(null);
+  const [busy, setBusy] = useState(false);
+  const query = useDebounced(search.trim());
 
   useEffect(() => {
-    const timer = setTimeout(() => load(search.trim()), 300);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, filter, sort, owner?.id]);
+    if (seed) setSearch(seed.query);
+  }, [seed]);
+  useEffect(() => setLimit(PAGE), [query, filter, sort, owner?.id]);
 
-  async function remove(book: AdminBook) {
-    if (!confirm(`Delete "${book.title}" from the catalog entirely? This cannot be undone.`)) return;
+  const books = useAsync(() => adminApi.listBooks(query, filter, sort, owner?.id ?? null, limit, 0), [query, filter, sort, owner?.id, limit]);
+  const rows = books.data;
+
+  async function save(book: AdminBook, update: BookUpdate) {
+    setBusy(true);
     try {
-      await adminApi.deleteBook(book.id);
-      load(search.trim());
+      await adminApi.updateBook(book.id, update);
+      toast('Book saved');
+      setEditing(null);
+      books.reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      toast(errorMessage(cause), { error: true });
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function save(bookId: string, update: BookUpdate) {
+  async function remove(book: AdminBook) {
+    setBusy(true);
     try {
-      await adminApi.updateBook(bookId, update);
-      setEditingId(null);
-      load(search.trim());
+      await adminApi.deleteBook(book.id);
+      toast(`“${book.title}” deleted`);
+      setDeleting(null);
+      setEditing(null);
+      books.reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      toast(errorMessage(cause), { error: true });
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-        <input
-          className="input"
-          placeholder="Search by title, author or owner…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          style={{ maxWidth: 360 }}
-        />
-        <Picker label="Show" value={filter} options={FILTERS} onChange={setFilter} />
-        <Picker label="Sort" value={sort} options={SORTS} onChange={setSort} />
+    <>
+      <p className="sub">Every copy of every book. Fix data here; edits open beside the list so you keep your place.</p>
+      <div className="toolbar">
+        <input className="in" placeholder="Search title, author or owner" aria-label="Search books" value={search} onChange={(e) => setSearch(e.target.value)} />
+        {FILTERS.map((item) => (
+          <button key={item.value} className="pill" aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>
+            {item.label}
+          </button>
+        ))}
         {owner ? (
-          <span className="badge badge-success" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            Books of {owner.name}
-            <button
-              className="button"
-              onClick={onClearOwner}
-              aria-label="Show every user's books"
-              style={{ padding: '0 6px', border: 'none', background: 'transparent' }}
-            >
-              ×
+          <button className="pill" aria-pressed="true" onClick={onClearOwner} aria-label="Show every user's books">
+            Books of {owner.name} ×
+          </button>
+        ) : null}
+        <span className="right">
+          <Dropdown label="Sort" value={sort} options={SORTS} onChange={setSort} />
+        </span>
+      </div>
+      {books.error ? <p className="err">{books.error}</p> : null}
+      <div className="card tw">
+        {!rows ? (
+          <Skeleton rows={6} />
+        ) : rows.length === 0 ? (
+          <Empty title="No books match">Try another search or filter.</Empty>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Book</th>
+                <th>Owner</th>
+                <th>Publisher</th>
+                <th>Year</th>
+                <th>Data</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((book) => (
+                <tr key={book.id} onClick={() => setEditing(book)}>
+                  <td>
+                    <div className="u">
+                      <Cover url={book.cover_url} />
+                      <div>
+                        <b>{book.title}</b>
+                        <div className="muted">{book.authors.join(', ') || '—'}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>{book.owner_name || book.owner_email}</td>
+                  <td>{book.publisher || '—'}</td>
+                  <td>{book.publication_year ?? '—'}</td>
+                  <td>
+                    {!book.cover_url ? <Chip tone="w">No cover</Chip> : null} {book.authors.length === 0 ? <Chip tone="w">No author</Chip> : null}
+                    {book.cover_url && book.authors.length > 0 ? <Chip tone="o">Complete</Chip> : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {rows && rows.length >= limit ? (
+          <div className="more">
+            <button className="btn" onClick={() => setLimit(limit + PAGE)} disabled={books.loading}>
+              {books.loading ? 'Loading…' : 'Load more'}
             </button>
-          </span>
+          </div>
         ) : null}
       </div>
 
-      {error ? <p style={{ color: 'var(--danger)' }}>{error}</p> : null}
-      {!books ? (
-        <p className="text-muted">Loading…</p>
-      ) : books.length === 0 ? (
-        <p className="text-muted">No books match.</p>
-      ) : (
-        <div style={{ display: 'grid', gap: 10 }}>
-          {books.map((book) =>
-            editingId === book.id ? (
-              <BookEditForm key={book.id} book={book} onCancel={() => setEditingId(null)} onSave={save} />
-            ) : (
-              <div key={book.id} className="card" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                <div>
-                  <div style={{ fontWeight: 600 }}>{book.title}</div>
-                  <div className="text-muted" style={{ fontSize: 12 }}>
-                    {book.authors.join(', ') || '—'}
-                    {book.publication_year ? ` · ${book.publication_year}` : ''}
-                    {owner ? '' : ` · ${book.owner_name || book.owner_email}`}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                  <button className="button" onClick={() => setEditingId(book.id)}>
-                    Edit
-                  </button>
-                  <button className="button button-danger" onClick={() => remove(book)}>
-                    Delete
-                  </button>
-                </div>
-              </div>
-            )
-          )}
-        </div>
-      )}
-    </div>
+      {editing ? (
+        <Drawer label="Edit book" onClose={() => setEditing(null)}>
+          <BookForm key={editing.id} book={editing} busy={busy} onSave={(update) => void save(editing, update)} onCancel={() => setEditing(null)} onDelete={() => setDeleting(editing)} />
+        </Drawer>
+      ) : null}
+      {deleting ? (
+        <ConfirmDialog
+          title={`Delete “${deleting.title}”?`}
+          body="This removes the copy from the catalog entirely and cannot be undone."
+          confirmLabel="Delete book"
+          danger
+          word="DELETE"
+          busy={busy}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => void remove(deleting)}
+        />
+      ) : null}
+    </>
   );
 }
 
-function BookEditForm({
-  book,
-  onCancel,
-  onSave,
-}: {
-  book: AdminBook;
-  onCancel: () => void;
-  onSave: (bookId: string, update: BookUpdate) => void;
-}) {
+function BookForm({ book, busy, onSave, onCancel, onDelete }: { book: AdminBook; busy: boolean; onSave: (update: BookUpdate) => void; onCancel: () => void; onDelete: () => void }) {
   const [title, setTitle] = useState(book.title);
   const [subtitle, setSubtitle] = useState(book.subtitle ?? '');
   const [authors, setAuthors] = useState(book.authors.join(', '));
@@ -150,13 +182,10 @@ function BookEditForm({
 
   function submit() {
     const parsedYear = Number(year);
-    onSave(book.id, {
+    onSave({
       title: title.trim(),
       subtitle: subtitle.trim() || null,
-      authors: authors
-        .split(',')
-        .map((a) => a.trim())
-        .filter(Boolean),
+      authors: authors.split(',').map((a) => a.trim()).filter(Boolean),
       publisher: publisher.trim() || null,
       publication_year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
       language: language.trim() || null,
@@ -166,7 +195,14 @@ function BookEditForm({
   }
 
   return (
-    <div className="card" style={{ display: 'grid', gap: 8 }}>
+    <>
+      <div className="acts">
+        <Cover url={coverUrl.trim() || null} large />
+        <div>
+          <b style={{ fontSize: 16 }}>Edit book</b>
+          <div className="muted">Copy owned by {book.owner_name || book.owner_email}</div>
+        </div>
+      </div>
       <Field label="Title" value={title} onChange={setTitle} />
       <Field label="Subtitle" value={subtitle} onChange={setSubtitle} />
       <Field label="Authors (comma separated)" value={authors} onChange={setAuthors} />
@@ -174,34 +210,32 @@ function BookEditForm({
         <Field label="Publisher" value={publisher} onChange={setPublisher} />
         <Field label="Year" value={year} onChange={setYear} />
       </div>
-      <Field label="Language (uz/ru/en…)" value={language} onChange={setLanguage} />
+      <Field label="Language (uz / ru / en…)" value={language} onChange={setLanguage} />
       <Field label="Cover URL" value={coverUrl} onChange={setCoverUrl} />
-      <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
+      <label className="f">
         Description
-        <textarea
-          className="input"
-          rows={3}
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-        />
+        <textarea className="in" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button className="button button-primary" onClick={submit}>
-          Save
+      <div className="acts">
+        <button className="btn p" disabled={busy || !title.trim()} onClick={submit}>
+          {busy ? 'Saving…' : 'Save'}
         </button>
-        <button className="button" onClick={onCancel}>
+        <button className="btn" onClick={onCancel}>
           Cancel
         </button>
+        <button className="btn d" style={{ marginLeft: 'auto' }} onClick={onDelete}>
+          Delete…
+        </button>
       </div>
-    </div>
+    </>
   );
 }
 
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
-    <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
+    <label className="f">
       {label}
-      <input className="input" value={value} onChange={(event) => onChange(event.target.value)} />
+      <input className="in" value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
 }

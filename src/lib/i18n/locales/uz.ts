@@ -648,6 +648,7 @@ export const uz: LocaleCatalogue = {
   'profile.stat.books': 'Kitob',
   'profile.appearance.systemShort': 'Tizim',
   'profile.sendInquiry': 'Murojaat yoʻllash',
+  'profile.adminPanel': "Admin paneli",
   'profile.signOutConfirm': 'Hisobdan chiqasizmi?',
   'profile.memberSince': '{{date}} dan beri kitobxon',
 
