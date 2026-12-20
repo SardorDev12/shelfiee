@@ -29,6 +29,10 @@ export type SlideCtx = {
   onShare: () => void;
   onReplay: () => void;
   onClose: () => void;
+  /** Shows a button that saves the story as a video; the summary slide has no such button without it. */
+  onVideo?: () => void;
+  /** Drawn for the exported video: no buttons, the address of the app instead. */
+  forVideo?: boolean;
 };
 
 export type SlideDef = {
@@ -591,13 +595,22 @@ const summary: SlideDef = {
             Shelfiee
           </Txt>
         </View>
-        <View style={{ width: '100%', gap: 10 * s, marginTop: 10 * s, opacity: grow(t, 1.3) }}>
-          <View style={{ flexDirection: 'row', gap: 10 * s }}>
-            <ActionButton ctx={ctx} label={ctx.tr('yir.share')} primary onPress={ctx.onShare} />
-            <ActionButton ctx={ctx} label={ctx.tr('yir.replay')} onPress={ctx.onReplay} />
-          </View>
-        </View>
-        <ActionButton ctx={ctx} label={ctx.tr('yir.close')} quiet onPress={ctx.onClose} />
+        {ctx.forVideo ? (
+          <Txt s={s} size={22} weight="700" color="#E2C37C" opacity={grow(t, 1.3)}>
+            shelfiee.uz
+          </Txt>
+        ) : (
+          <>
+            <View style={{ width: '100%', gap: 10 * s, marginTop: 10 * s, opacity: grow(t, 1.3) }}>
+              <View style={{ flexDirection: 'row', gap: 10 * s }}>
+                <ActionButton ctx={ctx} label={ctx.tr('yir.share')} primary onPress={ctx.onShare} />
+                <ActionButton ctx={ctx} label={ctx.tr('yir.replay')} onPress={ctx.onReplay} />
+              </View>
+              {ctx.onVideo ? <ActionButton ctx={ctx} label={ctx.tr('yir.video.button', { seconds: 60 })} onPress={ctx.onVideo} /> : null}
+            </View>
+            <ActionButton ctx={ctx} label={ctx.tr('yir.close')} quiet onPress={ctx.onClose} />
+          </>
+        )}
       </Stage>
     );
   },

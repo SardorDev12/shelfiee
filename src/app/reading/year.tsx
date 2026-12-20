@@ -7,6 +7,8 @@ import Ionicons from '@/components/Ionicons';
 import { buildSlides } from '@/components/yearReview/Slides';
 import { buildSlideShare } from '@/components/yearReview/card';
 import { ShareCard } from '@/components/yearReview/ShareCard';
+import { VideoExportSheet } from '@/components/yearReview/VideoExportSheet';
+import { VideoStage, type VideoStageHandle } from '@/components/yearReview/VideoStage';
 import { shareYearImage } from '@/components/yearReview/shareImage';
 import { Button, LoadingState, Text } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -77,8 +79,10 @@ export default function YearReviewScreen() {
   const hasStory = !isPending && review.booksFinished > 0;
   // The music stays on through card changes and presses, but stops while the share sheet is up.
   const [sharing, setSharing] = useState(false);
+  const [videoOpen, setVideoOpen] = useState(false);
+  const stageRef = useRef<VideoStageHandle>(null);
   const [copied, setCopied] = useState(false);
-  const music = useStoryMusic({ enabled: hasStory, playing: !sharing });
+  const music = useStoryMusic({ enabled: hasStory, playing: !sharing && !videoOpen });
 
   const close = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -200,11 +204,15 @@ export default function YearReviewScreen() {
           onShare: share,
           onReplay: replay,
           onClose: close,
+          onVideo: () => {
+            setPaused(true);
+            setVideoOpen(true);
+          },
         })}
 
         {/* Tap zones: the right side goes forward, the left side back; holding pauses.
             On the last slide they stop above the buttons. */}
-        <View style={[StyleSheet.absoluteFill, { bottom: isLast ? 330 * s : 0, top: insets.top + 50 }]} pointerEvents="box-none">
+        <View style={[StyleSheet.absoluteFill, { bottom: isLast ? 390 * s : 0, top: insets.top + 50 }]} pointerEvents="box-none">
           <View style={styles.zones}>
             <Pressable
               style={{ flex: 1 }}
@@ -280,6 +288,20 @@ export default function YearReviewScreen() {
         )}
       </View>
       {Platform.OS === 'web' ? null : <ShareCard ref={cardRef} card={slideCard} />}
+      {videoOpen ? (
+        <VideoStage ref={stageRef} slides={slides} review={review} name={name} avatarUrl={profile?.avatar_url ?? null} locale={locale} tr={t} categoryLabel={categoryLabel} />
+      ) : null}
+      <VideoExportSheet
+        visible={videoOpen}
+        onClose={() => {
+          setVideoOpen(false);
+          setPaused(false);
+        }}
+        stageRef={stageRef}
+        review={review}
+        slideKeys={slides.map((item) => item.key)}
+        shareMessage={slideMessage}
+      />
     </View>
   );
 }
