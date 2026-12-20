@@ -319,28 +319,48 @@ async function mintSession(
   admin: AdminClient,
   identity: TelegramIdentity
 ): Promise<{ tokenHash: string } | { error: string }> {
-  // Telegram accounts have no email address, so a stable synthetic one keyed on
+  // Telegram accounts start with no email address, so a stable synthetic one keyed on
   // the immutable Telegram id acts as the account identifier. The username is
   // deliberately not used for this — users can change it at any time.
-  const email = `tg_${identity.id}@telegram.local`;
+  let email = `tg_${identity.id}@telegram.local`;
 
-  const { error: createError } = await admin.auth.admin.createUser({
-    email,
-    email_confirm: true,
-    user_metadata: {
-      full_name: identity.displayName,
-      avatar_url: identity.photoUrl,
-      telegram_id: identity.id,
-      telegram_username: identity.username,
-    },
-  });
+  // Once a Telegram account has added and confirmed a real email (Security page),
+  // its address is no longer the synthetic one, so looking it up by that address
+  // would miss it and create a second, empty account. profiles.telegram_id is
+  // unique and rewritten on every login below, so it finds the same person again.
+  const { data: existingProfile } = await admin
+    .from('profiles')
+    .select('id')
+    .eq('telegram_id', Number(identity.id))
+    .maybeSingle();
+  let knownAccount = false;
+  if (existingProfile?.id) {
+    const { data: found } = await admin.auth.admin.getUserById(existingProfile.id);
+    if (found?.user?.email) {
+      email = found.user.email;
+      knownAccount = true;
+    }
+  }
 
-  // "Already registered" is the ordinary case — this Telegram account has signed
-  // in before. Every other error is real and must not be swallowed: treating any
-  // failure as a returning user would turn a broken service-role key or an
-  // unreachable database into a silent, unexplainable login failure.
-  if (createError && !isAlreadyRegistered(createError)) {
-    return { error: createError.message };
+  if (!knownAccount) {
+    const { error: createError } = await admin.auth.admin.createUser({
+      email,
+      email_confirm: true,
+      user_metadata: {
+        full_name: identity.displayName,
+        avatar_url: identity.photoUrl,
+        telegram_id: identity.id,
+        telegram_username: identity.username,
+      },
+    });
+
+    // "Already registered" is the ordinary case — this Telegram account has signed
+    // in before. Every other error is real and must not be swallowed: treating any
+    // failure as a returning user would turn a broken service-role key or an
+    // unreachable database into a silent, unexplainable login failure.
+    if (createError && !isAlreadyRegistered(createError)) {
+      return { error: createError.message };
+    }
   }
 
   // generateLink hands back a one-time code the client exchanges for a real
