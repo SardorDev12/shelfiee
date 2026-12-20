@@ -5,20 +5,20 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { VIDEO_HEIGHT, VIDEO_WIDTH } from '@/components/yearReview/VideoStage';
 
 import { VideoCancelledError, VideoUnavailableError, type VideoExportInput, type VideoExportResult } from './videoExportTypes';
+import { addAudioTrack } from './addAudioTrack';
 import { frameAt, frameCount, VIDEO_FPS } from './videoTimeline';
 
 /**
  * Makes the story video on the phone: each frame is drawn by the story itself and saved
  * as a picture (react-native-view-shot), then the native encoder (AVFoundation on iOS,
- * MediaCodec on Android) assembles them into an H.264 MP4. On iOS the music is mixed in
- * afterwards; Android's encoder cannot mix audio yet, so its video is silent.
+ * MediaCodec on Android) assembles them into an H.264 MP4. The music is then added by
+ * rewrapping that file with a ready-made AAC track (addAudioTrack.ts), which works the
+ * same on iOS and Android; iOS's own mixer is the fallback.
  *
  * expo-video-encoder and react-native-view-shot are native modules, so an app build made
  * before they were added cannot load them: both are imported on demand and a failure
  * means "not available" (VideoUnavailableError), leaving the rest of the app unaffected.
  */
-
-const MUSIC_VOLUME = 0.8;
 
 export function videoExportAvailable(): boolean {
   return true;
@@ -34,12 +34,13 @@ async function loadModules() {
   }
 }
 
-/** The music as a file on disk (the mixer needs a path), without the file:// prefix. */
-async function musicPath(): Promise<string | null> {
+/** The music (AAC, 60 s) as bytes, and as a file path for the iOS mixer; null if it cannot be loaded. */
+async function loadMusic(): Promise<{ path: string; bytes: () => Promise<Uint8Array> } | null> {
   try {
-    const [asset] = await Asset.loadAsync(require('@/assets/audio/year-story.mp3'));
+    const [asset] = await Asset.loadAsync(require('@/assets/audio/year-story-60s.m4a'));
     const uri = asset?.localUri ?? asset?.uri;
-    return uri ? uri.replace(/^file:\/\//, '') : null;
+    if (!uri) return null;
+    return { path: uri.replace(/^file:\/\//, ''), bytes: async () => new Uint8Array(await new File(uri).arrayBuffer()) };
   } catch {
     return null;
   }
@@ -99,27 +100,37 @@ export async function exportYearVideo(input: VideoExportInput): Promise<VideoExp
     );
     check();
 
+    // The music: rewrap the silent video with the AAC file (all platforms, including Android, whose encoder
+    // cannot mix audio). If that fails, iOS can still mix it with its own mixer; otherwise the video stays silent.
     let silent = true;
     let result = silentVideo;
-    if (encoder.isAudioMixSupported()) {
-      onProgress('audio', 0);
+    onProgress('audio', 0);
+    const music = await loadMusic();
+    if (music) {
       try {
-        const music = await musicPath();
-        if (music) {
-          await encoder.mixAudio({
-            videoPath: encoder.toNativePath(silentVideo.uri),
-            audioTracks: [{ uri: music, startMs: 0, durationMs: Math.round(plan.total * 1000), volume: MUSIC_VOLUME }],
-            outputPath: encoder.toNativePath(finalVideo.uri),
-            totalDurationMs: Math.round(plan.total * 1000),
-          });
-          result = finalVideo;
-          silent = false;
-        }
+        const withMusic = await addAudioTrack(new Uint8Array(await silentVideo.arrayBuffer()), await music.bytes());
+        finalVideo.create();
+        finalVideo.write(withMusic);
+        result = finalVideo;
+        silent = false;
       } catch {
-        // Mixing the music is optional: keep the silent video.
+        if (encoder.isAudioMixSupported()) {
+          try {
+            await encoder.mixAudio({
+              videoPath: encoder.toNativePath(silentVideo.uri),
+              audioTracks: [{ uri: music.path, startMs: 0, durationMs: Math.round(plan.total * 1000), volume: 1 }],
+              outputPath: encoder.toNativePath(finalVideo.uri),
+              totalDurationMs: Math.round(plan.total * 1000),
+            });
+            result = finalVideo;
+            silent = false;
+          } catch {
+            // Keep the silent video.
+          }
+        }
       }
-      onProgress('audio', 1);
     }
+    onProgress('audio', 1);
 
     return { uri: result.uri, silent, sizeBytes: result.exists ? result.size : 0 };
   } finally {

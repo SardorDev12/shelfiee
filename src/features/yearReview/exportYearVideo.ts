@@ -5,17 +5,16 @@ import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { VIDEO_HEIGHT, VIDEO_WIDTH } from '@/components/yearReview/VideoStage';
 
 import { VideoCancelledError, VideoUnavailableError, type VideoExportInput, type VideoExportResult } from './videoExportTypes';
+import { addAudioTrack } from './addAudioTrack';
 import { frameAt, frameCount, VIDEO_FPS } from './videoTimeline';
 
 /**
  * Makes the story video in the browser: each frame is drawn by the story itself, copied
- * to a canvas, encoded to H.264 with WebCodecs, and packed into an MP4 (with the music
- * where the browser can encode AAC). Phones use exportYearVideo.native.ts.
+ * to a canvas, encoded to H.264 with WebCodecs and packed into an MP4; the music is then
+ * added by rewrapping a ready-made AAC file (addAudioTrack.ts), so it does not depend on
+ * the browser being able to encode audio. Phones use exportYearVideo.native.ts.
  */
 
-const SAMPLE_RATE = 44100;
-const CHANNELS = 2;
-const MUSIC_VOLUME = 0.8;
 const BITRATE = 3_000_000;
 // A 1×1 transparent picture, drawn instead of a book cover that cannot be fetched (the frame still renders).
 const BLANK = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
@@ -44,33 +43,13 @@ async function preloadCovers(urls: string[]): Promise<void> {
   );
 }
 
-/** The music, decoded to 44.1 kHz stereo, 60 s long, with a short fade in and out; null when this browser cannot encode AAC. */
-async function loadMusic(seconds: number): Promise<Float32Array[] | null> {
+/** The music as an AAC file (made from year-story.mp3 and cut to 60 s), fetched as bytes; null if it cannot be loaded. */
+async function loadMusic(): Promise<Uint8Array | null> {
   try {
-    if (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') return null;
-    const supported = await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: SAMPLE_RATE, numberOfChannels: CHANNELS, bitrate: 128_000 });
-    if (!supported.supported) return null;
-
-    const asset = Asset.fromModule(require('@/assets/audio/year-story.mp3'));
+    const asset = Asset.fromModule(require('@/assets/audio/year-story-60s.m4a'));
     const response = await fetch(asset.uri);
-    const encoded = await response.arrayBuffer();
-    const context = new OfflineAudioContext(CHANNELS, SAMPLE_RATE, SAMPLE_RATE);
-    const decoded = await context.decodeAudioData(encoded);
-
-    const total = Math.round(seconds * SAMPLE_RATE);
-    const channels: Float32Array[] = [];
-    for (let c = 0; c < CHANNELS; c += 1) {
-      const source = decoded.getChannelData(Math.min(c, decoded.numberOfChannels - 1));
-      const out = new Float32Array(total);
-      // The track is longer than the video; if a shorter one is ever used it simply loops.
-      for (let i = 0; i < total; i += 1) out[i] = source[i % source.length] * MUSIC_VOLUME;
-      const fadeIn = Math.round(0.4 * SAMPLE_RATE);
-      const fadeOut = Math.round(2 * SAMPLE_RATE);
-      for (let i = 0; i < fadeIn; i += 1) out[i] *= i / fadeIn;
-      for (let i = 0; i < fadeOut; i += 1) out[total - 1 - i] *= i / fadeOut;
-      channels.push(out);
-    }
-    return channels;
+    if (!response.ok) return null;
+    return new Uint8Array(await response.arrayBuffer());
   } catch {
     return null;
   }
@@ -87,14 +66,13 @@ export async function exportYearVideo(input: VideoExportInput): Promise<VideoExp
 
   onProgress('preparing', 0);
   await preloadCovers(input.coverUrls);
-  const music = await loadMusic(plan.total);
+  const music = await loadMusic();
   check();
 
   const target = new ArrayBufferTarget();
   const muxer = new Muxer({
     target,
     video: { codec: 'avc', width: VIDEO_WIDTH, height: VIDEO_HEIGHT, frameRate: fps },
-    audio: music ? { codec: 'aac', sampleRate: SAMPLE_RATE, numberOfChannels: CHANNELS } : undefined,
     fastStart: 'in-memory',
   });
 
@@ -107,22 +85,10 @@ export async function exportYearVideo(input: VideoExportInput): Promise<VideoExp
   });
   videoEncoder.configure({ codec: 'avc1.640028', width: VIDEO_WIDTH, height: VIDEO_HEIGHT, bitrate: BITRATE, framerate: fps });
 
-  let audioEncoder: AudioEncoder | null = null;
-  if (music) {
-    audioEncoder = new AudioEncoder({
-      output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
-      error: (error) => {
-        encoderError = error;
-      },
-    });
-    audioEncoder.configure({ codec: 'mp4a.40.2', sampleRate: SAMPLE_RATE, numberOfChannels: CHANNELS, bitrate: 128_000 });
-  }
-
   try {
     const node = stage.node() as HTMLElement;
     await stage.show(0, 0);
     const fontEmbedCSS = await getFontEmbedCSS(node).catch(() => '');
-    const samplesPerFrame = Math.round(SAMPLE_RATE / fps);
 
     for (let i = 0; i < frames; i += 1) {
       check();
@@ -146,30 +112,31 @@ export async function exportYearVideo(input: VideoExportInput): Promise<VideoExp
       videoEncoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
       frame.close();
 
-      // The music is fed in step with the pictures, so the two tracks stay interleaved in the file.
-      if (audioEncoder && music) {
-        const data = new Float32Array(samplesPerFrame * CHANNELS);
-        for (let c = 0; c < CHANNELS; c += 1) data.set(music[c].subarray(i * samplesPerFrame, (i + 1) * samplesPerFrame), c * samplesPerFrame);
-        const audio = new AudioData({ format: 'f32-planar', sampleRate: SAMPLE_RATE, numberOfFrames: samplesPerFrame, numberOfChannels: CHANNELS, timestamp, data });
-        audioEncoder.encode(audio);
-        audio.close();
-      }
-
       while (videoEncoder.encodeQueueSize > 8) await sleep(4);
       onProgress('rendering', (i + 1) / frames);
     }
 
     onProgress('encoding', 0);
     await videoEncoder.flush();
-    if (audioEncoder) await audioEncoder.flush();
     if (encoderError) throw encoderError;
     muxer.finalize();
   } finally {
     if (videoEncoder.state !== 'closed') videoEncoder.close();
-    if (audioEncoder && audioEncoder.state !== 'closed') audioEncoder.close();
   }
 
-  const blob = new Blob([target.buffer], { type: 'video/mp4' });
+  let bytes: Uint8Array = new Uint8Array(target.buffer);
+  let silent = true;
+  if (music) {
+    onProgress('audio', 0);
+    try {
+      bytes = await addAudioTrack(bytes, music);
+      silent = false;
+    } catch {
+      // Adding the music is optional: keep the silent video.
+    }
+    onProgress('audio', 1);
+  }
+  const blob = new Blob([bytes as BlobPart], { type: 'video/mp4' });
   onProgress('encoding', 1);
-  return { blob, silent: !music, sizeBytes: blob.size };
+  return { blob, silent, sizeBytes: blob.size };
 }
