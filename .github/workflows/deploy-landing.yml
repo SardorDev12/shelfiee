@@ -12,7 +12,7 @@ name: Deploy Landing Page
 # pushes via wrangler directly, so there's nothing on Cloudflare's side to
 # hang.
 #
-# Unlike the app/admin Workers, there's a single kitobjavonim-landing
+# Unlike the app/admin Workers, there's a single shelfiee-landing
 # Worker — no staging split. This page has no backend and no environment
 # variables (see landing/README.md), so a staging deploy would only ever
 # be a byte-for-byte copy of production deployed to a second Worker for no

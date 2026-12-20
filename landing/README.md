@@ -61,7 +61,7 @@ npx serve .
 **`deploy-landing.yml` (GitHub Actions)** is the live setup — runs
 `wrangler deploy` on every push touching `landing/**` (from `main`, or
 manually via the Actions tab's "Run workflow" button), always to the
-single `kitobjavonim-landing` Worker. Needs
+single `shelfiee-landing` Worker. Needs
 `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` as repo secrets.
 
 Unlike the app/admin Workers, there's no separate staging deploy here —
@@ -83,7 +83,7 @@ machine.
 
 Once the Worker exists (either path above): **Workers & Pages → [project] →
 Settings → Domains & Routes → Add → Custom domain** — point the bare apex
-`shelfiee.uz` at the production Worker (`kitobjavonim-landing`). This
+`shelfiee.uz` at the production Worker (`shelfiee-landing`). This
 is the site's main URL; the consumer app lives at `app.shelfiee.uz`
 instead (see the root `README.md`'s "Web → Cloudflare Pages" section for
 that binding). This step still needs the dashboard; neither deploy path
