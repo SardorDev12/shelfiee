@@ -43,7 +43,6 @@ var STRINGS = {
     "nav.reading": "Mutolaa",
     "nav.friends": "Doʻstlar",
     "nav.exchange": "Almashuv",
-    "nav.signIn": "Kirish",
     "nav.start": "Boshlash",
     "hero.eyebrow": "Kitobxonlar uchun",
     "hero.title": "Kutubxonangiz — choʻntagingizda.",
@@ -139,7 +138,6 @@ var STRINGS = {
     "nav.reading": "Чтение",
     "nav.friends": "Друзья",
     "nav.exchange": "Обмен",
-    "nav.signIn": "Войти",
     "nav.start": "Начать",
     "hero.eyebrow": "Для читателей",
     "hero.title": "Ваша библиотека — в кармане.",
@@ -235,7 +233,6 @@ var STRINGS = {
     "nav.reading": "Reading",
     "nav.friends": "Friends",
     "nav.exchange": "Exchange",
-    "nav.signIn": "Sign in",
     "nav.start": "Get started",
     "hero.eyebrow": "For book lovers",
     "hero.title": "Your library in your pocket.",
@@ -324,9 +321,8 @@ var STRINGS = {
 };
 
 function setActiveLangButtons(lang) {
-  document.querySelectorAll('.lang-btn').forEach(function (btn) {
-    if (btn.getAttribute('data-lang') === lang) btn.setAttribute('aria-current', 'true');
-    else btn.removeAttribute('aria-current');
+  document.querySelectorAll('.lang-select').forEach(function (select) {
+    select.value = lang;
   });
 }
 
@@ -360,9 +356,9 @@ function detectInitialLang() {
   return 'uz';
 }
 
-document.querySelectorAll('.lang-btn').forEach(function (btn) {
-  btn.addEventListener('click', function () {
-    applyLanguage(btn.getAttribute('data-lang'));
+document.querySelectorAll('.lang-select').forEach(function (select) {
+  select.addEventListener('change', function () {
+    applyLanguage(select.value);
   });
 });
 

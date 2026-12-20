@@ -36,9 +36,7 @@ img { max-width: 100%; }
 .mobile-panel a { padding: 10px 4px; color: var(--mut); }
 .nav.open .mobile-panel { display: flex; }
 .mobile-controls { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
-.lang-switch { display: flex; gap: 2px; background: var(--sunk); border-radius: 99px; padding: 3px; }
-.lang-btn { background: none; border: 0; border-radius: 99px; padding: 5px 10px; font: 700 12px Inter, sans-serif; color: var(--mut); cursor: pointer; }
-.lang-btn[aria-current="true"] { background: var(--card); color: var(--text); }
+.lang-select { appearance: none; -webkit-appearance: none; background-color: var(--sunk); background-image: linear-gradient(45deg, transparent 50%, var(--mut) 50%), linear-gradient(135deg, var(--mut) 50%, transparent 50%); background-position: calc(100% - 17px) 15px, calc(100% - 12px) 15px; background-size: 5px 5px; background-repeat: no-repeat; color: var(--text); border: 0; border-radius: 99px; height: 34px; padding: 0 32px 0 14px; font: 700 13px Inter, sans-serif; cursor: pointer; }
 .theme-toggle { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--sunk); color: var(--text); cursor: pointer; }
 .theme-toggle .icon-moon { display: none; }
 :root[data-theme="dark"] .theme-toggle .icon-sun { display: none; }
