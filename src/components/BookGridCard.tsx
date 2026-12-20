@@ -55,7 +55,7 @@ export const BookGridCard = memo(function BookGridCard({
     >
       <View>
         <BookCover uri={entry.cover_url} title={entry.title} authors={entry.authors} width={width} radius={theme.radius.md} />
-        {/* The cover says where the book stands: a progress bar while reading, a gold check when finished, a blue bookmark on the wishlist. */}
+        {/* The cover says where the book stands: a progress bar while reading, or a gold check when finished. */}
         {percent != null && !selectable ? (
           <View style={[styles.progressTrack, { borderBottomLeftRadius: theme.radius.md, borderBottomRightRadius: theme.radius.md }]}>
             <View style={{ height: '100%', width: `${percent}%`, backgroundColor: '#EBCB7F' }} />
@@ -64,11 +64,6 @@ export const BookGridCard = memo(function BookGridCard({
         {!selectable && status === 'finished' ? (
           <View style={[styles.statusBadge, { width: badgeSize, height: badgeSize, borderRadius: badgeSize / 2, backgroundColor: theme.colors.accent }]}>
             <Ionicons name="checkmark" size={Math.round(badgeSize * 0.62)} color={theme.scheme === 'dark' ? '#2A2108' : '#FFFFFF'} />
-          </View>
-        ) : null}
-        {!selectable && status === 'want_to_read' ? (
-          <View style={[styles.statusBadge, { width: badgeSize, height: badgeSize, borderRadius: badgeSize / 2, backgroundColor: theme.colors.info }]}>
-            <Ionicons name="bookmark" size={Math.round(badgeSize * 0.6)} color={theme.scheme === 'dark' ? '#0E1B26' : '#FFFFFF'} />
           </View>
         ) : null}
         {selectable ? (
