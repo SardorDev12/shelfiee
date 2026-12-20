@@ -49,7 +49,7 @@ jobs:
           - channel: production
             supabase_url: https://zsrhzjujoahresqfhpks.supabase.co
             supabase_anon_key: sb_publishable_jsqMsYY3fmBTkIyrcD8E7g_ve9Ef1Ww
-            web_origin: https://app.kitobjavonim.uz
+            web_origin: https://app.shelfiee.uz
     steps:
       - uses: actions/checkout@v4
         with:
