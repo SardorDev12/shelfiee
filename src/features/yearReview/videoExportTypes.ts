@@ -5,6 +5,8 @@ import type { VideoPlan } from './videoTimeline';
 export type VideoPhase = 'preparing' | 'rendering' | 'encoding' | 'audio';
 
 export type VideoExportInput = {
+  /** The reader's profile picture, if any; it is fetched and inlined like the covers. */
+  avatarUrl: string | null;
   plan: VideoPlan;
   stage: VideoStageHandle;
   /** Book covers the slides show; fetched first so the first frames are not missing them. */
@@ -58,4 +60,36 @@ export function coverUrlsOf(review: {
     review.last,
   ];
   return [...new Set(all.map((book) => book?.coverUrl).filter((url): url is string => Boolean(url)))];
+}
+
+type WithCover = { coverUrl: string | null };
+
+/**
+ * A copy of the review with each cover address replaced by `images[url]` (a data: address,
+ * or null when the picture could not be fetched, which makes the slide draw its title card).
+ * Addresses missing from `images` are left alone.
+ */
+export function withImages<R extends {
+  shelf: WithCover[];
+  topAuthor: { list: WithCover[] } | null;
+  longest: WithCover | null;
+  shortest: WithCover | null;
+  fastest: WithCover | null;
+  bestRead: WithCover | null;
+  first: WithCover | null;
+  last: WithCover | null;
+}>(review: R, images: Record<string, string | null>): R {
+  const swap = <T extends WithCover | null>(book: T): T =>
+    book && book.coverUrl && book.coverUrl in images ? ({ ...book, coverUrl: images[book.coverUrl] } as T) : book;
+  return {
+    ...review,
+    shelf: review.shelf.map((book) => swap(book)),
+    topAuthor: review.topAuthor ? { ...review.topAuthor, list: review.topAuthor.list.map((book) => swap(book)) } : null,
+    longest: swap(review.longest),
+    shortest: swap(review.shortest),
+    fastest: swap(review.fastest),
+    bestRead: swap(review.bestRead),
+    first: swap(review.first),
+    last: swap(review.last),
+  };
 }

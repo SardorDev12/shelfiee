@@ -255,7 +255,7 @@ const months: SlideDef = {
               <View key={i} style={{ alignItems: 'center', justifyContent: 'flex-end', width: barW }}>
                 <View style={{ width: barW, height: values[i] > 0 ? h : 6 * s, borderRadius: 6 * s, backgroundColor: isBest ? '#FFE66D' : 'rgba(255,255,255,0.7)', opacity: values[i] > 0 ? 1 : 0.35 }} />
                 <Text style={{ color: WHITE, fontSize: 9 * s, marginTop: 6 * s, fontWeight: isBest ? '800' : '600', opacity: isBest ? 1 : 0.8 }} numberOfLines={1}>
-                  {formatMonthShort(new Date(2000, i, 1), locale).slice(0, 3)}
+                  {formatMonthShort(new Date(2000, i, 1), locale).replace(/\.$/, '')}
                 </Text>
               </View>
             );

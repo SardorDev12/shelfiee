@@ -25,22 +25,57 @@ export function videoExportAvailable(): boolean {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-async function preloadCovers(urls: string[]): Promise<void> {
-  await Promise.all(
-    urls.map(
-      (url) =>
-        new Promise<void>((resolve) => {
-          const image = new Image();
-          image.crossOrigin = 'anonymous';
-          const timer = setTimeout(resolve, 6000);
-          image.onload = image.onerror = () => {
-            clearTimeout(timer);
-            resolve();
-          };
-          image.src = url;
-        })
-    )
-  );
+/**
+ * Fetches each picture and returns it as a data: address, so the frames can be drawn without any
+ * request. Where a picture cannot be fetched (the host does not allow it, or the page's security
+ * policy forbids the request) the answer is null, which makes the slide use its fallback — the
+ * title card for a cover, the initial for the avatar — instead of an empty space.
+ */
+async function inlineImages(urls: string[]): Promise<Record<string, string | null>> {
+  const result: Record<string, string | null> = {};
+  const queue = [...new Set(urls.filter(Boolean))];
+  // Loaded as an image and copied to a canvas rather than fetched: the page's security policy allows
+  // images from any https address but fetches only from a few, and this works for every host that
+  // allows its pictures to be used (CORS).
+  const one = (url: string) =>
+    new Promise<void>((resolve) => {
+      if (url.startsWith('data:')) {
+        result[url] = url;
+        resolve();
+        return;
+      }
+      const image = new Image();
+      image.crossOrigin = 'anonymous';
+      const fail = () => {
+        result[url] = null;
+        resolve();
+      };
+      const timer = setTimeout(fail, 8000);
+      image.onerror = () => {
+        clearTimeout(timer);
+        fail();
+      };
+      image.onload = () => {
+        clearTimeout(timer);
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = image.naturalWidth;
+          canvas.height = image.naturalHeight;
+          canvas.getContext('2d')?.drawImage(image, 0, 0);
+          result[url] = canvas.toDataURL('image/jpeg', 0.92);
+          resolve();
+        } catch {
+          // The canvas is "tainted": the host does not allow its picture to be copied.
+          fail();
+        }
+      };
+      image.src = url;
+    });
+  const workers = Array.from({ length: 6 }, async () => {
+    for (let url = queue.shift(); url; url = queue.shift()) await one(url);
+  });
+  await Promise.all(workers);
+  return result;
 }
 
 /** The music as an AAC file (made from year-story.mp3 and cut to 60 s), fetched as bytes; null if it cannot be loaded. */
@@ -65,7 +100,7 @@ export async function exportYearVideo(input: VideoExportInput): Promise<VideoExp
   };
 
   onProgress('preparing', 0);
-  await preloadCovers(input.coverUrls);
+  stage.setImages(await inlineImages([...input.coverUrls, ...(input.avatarUrl ? [input.avatarUrl] : [])]));
   const music = await loadMusic();
   check();
 
@@ -85,9 +120,19 @@ export async function exportYearVideo(input: VideoExportInput): Promise<VideoExp
   });
   videoEncoder.configure({ codec: 'avc1.640028', width: VIDEO_WIDTH, height: VIDEO_HEIGHT, bitrate: BITRATE, framerate: fps });
 
+  // Pictures fade in over a fraction of a second, in real time; the frames are not drawn in real time, so
+  // the fade is switched off while exporting and each picture is simply there once it is decoded.
+  const noFade = document.createElement('style');
+  noFade.textContent = '#video-stage *{transition:none!important;animation:none!important}';
+  document.head.appendChild(noFade);
+  const settle = async (root: HTMLElement) => {
+    await Promise.all(Array.from(root.querySelectorAll('img')).map((image) => (image.decode ? image.decode().catch(() => {}) : Promise.resolve())));
+  };
+
   try {
     const node = stage.node() as HTMLElement;
     await stage.show(0, 0);
+    await settle(node);
     const fontEmbedCSS = await getFontEmbedCSS(node).catch(() => '');
 
     for (let i = 0; i < frames; i += 1) {
@@ -96,6 +141,7 @@ export async function exportYearVideo(input: VideoExportInput): Promise<VideoExp
 
       const { segment, t } = frameAt(plan, i, fps);
       await stage.show(segment.slideIndex, t);
+      await settle(node);
       const canvas = await toCanvas(node, {
         width: VIDEO_WIDTH,
         height: VIDEO_HEIGHT,
@@ -121,6 +167,7 @@ export async function exportYearVideo(input: VideoExportInput): Promise<VideoExp
     if (encoderError) throw encoderError;
     muxer.finalize();
   } finally {
+    noFade.remove();
     if (videoEncoder.state !== 'closed') videoEncoder.close();
   }
 

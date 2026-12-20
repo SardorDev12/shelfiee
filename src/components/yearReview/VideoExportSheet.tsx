@@ -34,6 +34,7 @@ export function VideoExportSheet({
   onClose,
   stageRef,
   review,
+  avatarUrl,
   slideKeys,
   shareMessage,
 }: {
@@ -41,6 +42,7 @@ export function VideoExportSheet({
   onClose: () => void;
   stageRef: RefObject<VideoStageHandle | null>;
   review: YearReview;
+  avatarUrl: string | null;
   slideKeys: string[];
   shareMessage: string;
 }) {
@@ -68,6 +70,7 @@ export function VideoExportSheet({
         plan: planVideo(slideKeys, VIDEO_SECONDS),
         stage,
         coverUrls: coverUrlsOf(review),
+        avatarUrl,
         signal: abort.signal,
         onProgress: (phase, within) => {
           if (abort.signal.aborted) return;

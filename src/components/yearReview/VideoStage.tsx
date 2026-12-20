@@ -1,8 +1,10 @@
-import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 
 import type { useI18n } from '@/lib/i18n';
 import type { YearReview } from '@/lib/yearInReview';
+
+import { withImages } from '@/features/yearReview/videoExportTypes';
 
 import type { SlideDef } from './Slides';
 
@@ -16,6 +18,8 @@ export const VIDEO_HEIGHT = 1280;
 export type VideoStageHandle = {
   /** Draws one slide at time `t` and resolves once it is on screen, ready to be captured. */
   show: (slideIndex: number, t: number) => Promise<void>;
+  /** Replaces picture addresses (covers, the avatar) with ones that can be drawn into a video: data: addresses, or null. */
+  setImages: (images: Record<string, string | null>) => void;
   /** The view to capture: a DOM element on the web, a native view on phones. */
   node: () => unknown;
 };
@@ -40,6 +44,7 @@ export const VideoStage = forwardRef<
   }
 >(function VideoStage({ slides, review, name, avatarUrl, locale, tr, categoryLabel }, ref) {
   const [frame, setFrame] = useState({ slideIndex: 0, t: 0 });
+  const [images, setImages] = useState<Record<string, string | null>>({});
   const viewRef = useRef<View>(null);
   const waiting = useRef<(() => void) | null>(null);
 
@@ -51,6 +56,7 @@ export const VideoStage = forwardRef<
           waiting.current = resolve;
           setFrame({ slideIndex, t });
         }),
+      setImages: (next) => setImages(next),
       node: () => viewRef.current,
     }),
     []
@@ -65,9 +71,12 @@ export const VideoStage = forwardRef<
   }, [frame]);
 
   const slide = slides[Math.min(frame.slideIndex, slides.length - 1)];
+  const drawnReview = useMemo(() => withImages(review, images), [review, images]);
+  const drawnAvatar = avatarUrl && avatarUrl in images ? images[avatarUrl] : avatarUrl;
   return (
     <View
       ref={viewRef}
+      id="video-stage"
       collapsable={false}
       pointerEvents="none"
       aria-hidden
@@ -85,12 +94,12 @@ export const VideoStage = forwardRef<
       }}
     >
       {slide.render({
-        review,
+        review: drawnReview,
         t: frame.t,
         s: VIDEO_WIDTH / 390,
         width: VIDEO_WIDTH,
         name,
-        avatarUrl,
+        avatarUrl: drawnAvatar,
         locale,
         tr,
         categoryLabel,

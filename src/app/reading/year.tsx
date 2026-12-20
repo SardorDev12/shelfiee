@@ -299,6 +299,7 @@ export default function YearReviewScreen() {
         }}
         stageRef={stageRef}
         review={review}
+        avatarUrl={profile?.avatar_url ?? null}
         slideKeys={slides.map((item) => item.key)}
         shareMessage={slideMessage}
       />
