@@ -52,7 +52,7 @@ export function buildShareCard(input: {
 
 /** The invite link in every shared story: opens the year story in the app (sign-in first when signed out). Campaign tags only, no reader id. */
 export function shareLink(year: number): string {
-  return `https://shelfiee.uz/reading/year?year=${year}&utm_campaign=year_in_shelfiee_${year}&utm_medium=shared_link`;
+  return `https://app.shelfiee.uz/reading/year?year=${year}&utm_campaign=year_in_shelfiee_${year}&utm_medium=shared_link`;
 }
 
 /**
