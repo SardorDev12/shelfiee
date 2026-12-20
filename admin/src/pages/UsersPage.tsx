@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { PasswordInput } from '../components/PasswordInput';
 import { Avatar, Chip, ConfirmDialog, Drawer, Dropdown, Empty, Modal, Skeleton, useToast } from '../components/ui';
 import { adminApi, type AdminUser, type UserFilter, type UserSort } from '../lib/adminApi';
-import { countLine, errorMessage } from '../lib/format';
+import { countLine, displayEmail, errorMessage } from '../lib/format';
 import { useAsync, useDebounced } from '../lib/useAsync';
 
 const FILTERS: { value: UserFilter; label: string }[] = [
@@ -203,10 +203,10 @@ export function UsersPage({
                   </td>
                   <td>
                     <div className="u">
-                      <Avatar name={user.display_name || user.email} />
+                      <Avatar name={user.display_name || displayEmail(user.email)} />
                       <div>
                         <b>{user.display_name || '—'}</b>
-                        <div className="muted">{user.email}</div>
+                        <div className="muted">{displayEmail(user.email)}</div>
                       </div>
                     </div>
                   </td>
@@ -234,10 +234,10 @@ export function UsersPage({
       {open ? (
         <Drawer label="User details" onClose={() => setOpen(null)}>
           <div className="u">
-            <Avatar name={open.display_name || open.email} large />
+            <Avatar name={open.display_name || displayEmail(open.email)} large />
             <div>
               <b style={{ fontSize: 16 }}>{open.display_name || '—'}</b>
-              <div className="muted">{open.email}</div>
+              <div className="muted">{displayEmail(open.email)}</div>
             </div>
           </div>
           <div>
@@ -286,7 +286,7 @@ export function UsersPage({
 
       {pending?.kind === 'ban' ? (
         <ConfirmDialog
-          title={pending.users.length === 1 ? `Ban ${pending.users[0].display_name || pending.users[0].email}?` : `Ban ${pending.users.length} users?`}
+          title={pending.users.length === 1 ? `Ban ${pending.users[0].display_name || displayEmail(pending.users[0].email)}?` : `Ban ${pending.users.length} users?`}
           body="They cannot sign in until you unban them. This is recorded in the audit log, and you can undo it right after."
           confirmLabel={pending.users.length === 1 ? 'Ban user' : 'Ban users'}
           danger
@@ -297,11 +297,11 @@ export function UsersPage({
         />
       ) : null}
       {pending?.kind === 'unban' ? (
-        <ConfirmDialog title={`Unban ${pending.user.display_name || pending.user.email}?`} body="They can sign in again." confirmLabel="Unban" busy={busy} onCancel={() => setPending(null)} onConfirm={confirm} />
+        <ConfirmDialog title={`Unban ${pending.user.display_name || displayEmail(pending.user.email)}?`} body="They can sign in again." confirmLabel="Unban" busy={busy} onCancel={() => setPending(null)} onConfirm={confirm} />
       ) : null}
       {pending?.kind === 'delete' ? (
         <ConfirmDialog
-          title={`Delete ${pending.user.display_name || pending.user.email}?`}
+          title={`Delete ${pending.user.display_name || displayEmail(pending.user.email)}?`}
           body="This permanently deletes the account and everything in it. It cannot be undone."
           confirmLabel="Delete account"
           danger

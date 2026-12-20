@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { Chip, ConfirmDialog, Cover, Dropdown, Empty, Skeleton, useToast } from '../components/ui';
 import { adminApi, type AdminListing, type ListingFilter, type ListingSort } from '../lib/adminApi';
-import { countLine, errorMessage, money } from '../lib/format';
+import { countLine, displayEmail, errorMessage, money } from '../lib/format';
 import { useAsync, useDebounced } from '../lib/useAsync';
 
 const FILTERS: { value: ListingFilter; label: string }[] = [
@@ -108,7 +108,7 @@ export function ListingsPage({ seed, total }: { seed: { query: string; n: number
                   </td>
                   <td>
                     {listing.owner_name}
-                    <div className="muted">{listing.owner_email}</div>
+                    <div className="muted">{displayEmail(listing.owner_email)}</div>
                   </td>
                   <td>{listing.listed_at ? new Date(listing.listed_at).toLocaleDateString() : '—'}</td>
                   <td>{listing.open_report_count > 0 ? <Chip tone="d">{listing.open_report_count} open</Chip> : <span className="muted">—</span>}</td>

@@ -45,3 +45,9 @@ export function countLine(noun: string, total: number | null, shown: number | nu
   if (shown != null) parts.push(`showing ${shown.toLocaleString()}${more ? '+' : ''}`);
   return parts.join(' · ');
 }
+
+/** A Telegram sign-in has a made-up address (tg_<id>@telegram.local): show "Telegram <id>" instead of it. */
+export function displayEmail(email: string | null | undefined): string {
+  const match = /^tg_(\d+)@telegram\.local$/.exec(email ?? '');
+  return match ? `Telegram ${match[1]}` : (email ?? '');
+}

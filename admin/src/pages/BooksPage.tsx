@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { Chip, ConfirmDialog, Cover, Drawer, Dropdown, Empty, Skeleton, useToast } from '../components/ui';
 import { adminApi, type AdminBook, type BookFilter, type BookSort, type BookUpdate } from '../lib/adminApi';
-import { countLine, errorMessage } from '../lib/format';
+import { countLine, displayEmail, errorMessage } from '../lib/format';
 import { useAsync, useDebounced } from '../lib/useAsync';
 
 const FILTERS: { value: BookFilter; label: string }[] = [
@@ -133,7 +133,7 @@ export function BooksPage({
                       </div>
                     </div>
                   </td>
-                  <td>{book.owner_name || book.owner_email}</td>
+                  <td>{book.owner_name || displayEmail(book.owner_email)}</td>
                   <td>{book.publisher || '—'}</td>
                   <td>{book.publication_year ?? '—'}</td>
                   <td>
@@ -205,7 +205,7 @@ function BookForm({ book, busy, onSave, onCancel, onDelete }: { book: AdminBook;
         <Cover url={coverUrl.trim() || null} large />
         <div>
           <b style={{ fontSize: 16 }}>Edit book</b>
-          <div className="muted">Copy owned by {book.owner_name || book.owner_email}</div>
+          <div className="muted">Copy owned by {book.owner_name || displayEmail(book.owner_email)}</div>
         </div>
       </div>
       <Field label="Title" value={title} onChange={setTitle} />

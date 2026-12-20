@@ -92,7 +92,7 @@ h2.h { font-size: 12px; margin: 24px 0 10px; color: var(--mut); font-weight: 700
 .chip { font-size: 11px; font-weight: 700; border-radius: 99px; padding: 2px 9px; background: var(--sunk); color: var(--mut); white-space: nowrap; display: inline-block; }
 .chip.d { background: var(--dsoft); color: var(--danger); } .chip.w { background: var(--wsoft); color: var(--warn); }
 .chip.o { background: var(--osoft); color: var(--ok); } .chip.p { background: var(--soft); color: var(--onsoft); }
-.btn, .button { border: 1px solid var(--line); background: var(--panel); border-radius: 9px; padding: 7px 13px; font-weight: 600; }
+.btn, .button { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 9px; padding: 7px 13px; font-weight: 600; }
 .btn:hover, .button:hover { background: var(--sunk); }
 .btn.p { background: var(--pri); color: var(--inv); border-color: var(--pri); } .btn.p:hover { background: var(--pri-h); }
 .btn.d { background: var(--danger); color: #fff; border-color: var(--danger); }
@@ -125,8 +125,11 @@ td.c, th.c { width: 36px; padding-right: 0; }
 .cov { width: 36px; height: 52px; border-radius: 4px; background: var(--sunk); object-fit: cover; flex: none; border: 1px solid var(--line); }
 .cov.lg { width: 64px; height: 92px; border-radius: 6px; }
 .more { text-align: center; padding: 14px; }
-.bulk { display: none; align-items: center; gap: 10px; background: var(--text); color: var(--bg); border-radius: 12px; padding: 8px 8px 8px 16px; margin-bottom: 12px; }
-.bulk.on { display: flex; } .bulk .btn { border-color: transparent; } .bulk .btn.g { color: var(--bg); }
+.bulk { display: none; align-items: center; gap: 10px; background: var(--soft); color: var(--onsoft); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 16px; margin-bottom: 12px; }
+.bulk.on { display: flex; }
+.bulk .btn { background: var(--panel); color: var(--text); }
+.bulk .btn.g { background: none; border-color: transparent; color: var(--onsoft); }
+.bulk .btn.g:hover { background: rgba(127, 127, 127, 0.2); }
 
 /* Reports */
 .split { display: grid; grid-template-columns: minmax(280px, 390px) minmax(0, 1fr); gap: 14px; align-items: start; }

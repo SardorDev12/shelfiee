@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { adminApi } from '../lib/adminApi';
+import { displayEmail } from '../lib/format';
 import { useDebounced } from '../lib/useAsync';
 import { Modal } from './ui';
 
@@ -44,7 +45,7 @@ export function CommandPalette({ onClose, onGo }: { onClose: () => void; onGo: (
       if (!alive) return;
       const items: Item[] = [];
       if (users.status === 'fulfilled')
-        for (const user of users.value) items.push({ kind: 'User', label: user.display_name || user.email, sub: user.email, section: 'users', query: user.email });
+        for (const user of users.value) items.push({ kind: 'User', label: user.display_name || displayEmail(user.email), sub: displayEmail(user.email), section: 'users', query: user.email });
       if (books.status === 'fulfilled')
         for (const book of books.value) items.push({ kind: 'Book', label: book.title, sub: book.authors.join(', '), section: 'books', query: book.title });
       if (listings.status === 'fulfilled')
