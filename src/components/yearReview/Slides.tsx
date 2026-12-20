@@ -254,7 +254,7 @@ const months: SlideDef = {
             return (
               <View key={i} style={{ alignItems: 'center', justifyContent: 'flex-end', width: barW }}>
                 <View style={{ width: barW, height: values[i] > 0 ? h : 6 * s, borderRadius: 6 * s, backgroundColor: isBest ? '#FFE66D' : 'rgba(255,255,255,0.7)', opacity: values[i] > 0 ? 1 : 0.35 }} />
-                <Text style={{ color: WHITE, fontSize: 9 * s, marginTop: 6 * s, fontWeight: isBest ? '800' : '600', opacity: isBest ? 1 : 0.8 }} numberOfLines={1}>
+                <Text style={{ color: WHITE, fontSize: 9 * s, lineHeight: 12 * s, marginTop: 6 * s, fontWeight: isBest ? '800' : '600', opacity: isBest ? 1 : 0.8 }} numberOfLines={1}>
                   {formatMonthShort(new Date(2000, i, 1), locale).replace(/\.$/, '')}
                 </Text>
               </View>
@@ -351,11 +351,11 @@ const genres: SlideDef = {
             return (
               <View key={c.id} style={{ gap: 8 * s, opacity: clamp(a * 2) }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 * s }}>
-                  <Text style={{ fontSize: 26 * s }}>{medals[i]}</Text>
-                  <Text style={{ flex: 1, color: WHITE, fontSize: 22 * s, fontWeight: '800' }} numberOfLines={1}>
+                  <Text style={{ fontSize: 26 * s, lineHeight: 32 * s }}>{medals[i]}</Text>
+                  <Text style={{ flex: 1, color: WHITE, fontSize: 22 * s, lineHeight: 28 * s, fontWeight: '800' }} numberOfLines={1}>
                     {ctx.categoryLabel(c.id)}
                   </Text>
-                  <Text style={{ color: WHITE, fontSize: 22 * s, fontWeight: '900' }}>{Math.round(c.percent * clamp(a))}%</Text>
+                  <Text style={{ color: WHITE, fontSize: 22 * s, lineHeight: 28 * s, fontWeight: '900' }}>{Math.round(c.percent * clamp(a))}%</Text>
                 </View>
                 <View style={{ height: 16 * s, borderRadius: 8 * s, backgroundColor: 'rgba(255,255,255,0.22)', overflow: 'hidden' }}>
                   <View style={{ height: '100%', width: `${Math.max(4, (c.percent / top) * 100 * a)}%`, borderRadius: 8 * s, backgroundColor: i === 0 ? '#FFE66D' : WHITE }} />
@@ -459,7 +459,7 @@ const best: SlideDef = {
         <Txt s={s} size={26} color={INK} opacity={grow(t, 1.3)} lineHeight={30}>
           {b.title}
         </Txt>
-        <Text style={{ fontSize: 34 * s, letterSpacing: 4, color: '#C2185B', opacity: grow(t, 1.9) }}>{'★'.repeat(b.rating)}</Text>
+        <Text style={{ fontSize: 34 * s, lineHeight: 40 * s, letterSpacing: 4, color: '#C2185B', opacity: grow(t, 1.9) }}>{'★'.repeat(b.rating)}</Text>
         <Txt s={s} size={16} weight="700" color={INK} opacity={0.8 * grow(t, 2.4)}>
           {ctx.tr('yir.best.sub')}
         </Txt>
