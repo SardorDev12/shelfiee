@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import Ionicons from '@/components/Ionicons';
 import { Avatar, Text } from '@/components/ui';
+import { formatHours } from '@/lib/format';
 import { readerIsReading, type Reader } from '@/lib/queries/partners';
 import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/theme';
@@ -12,8 +14,10 @@ function clock(totalSeconds: number): string {
 }
 
 /**
- * One reader: avatar with a green dot while online, the name, a status line
- * ("18:20 left" while reading, "Online", "Offline") and the action on the right.
+ * One reader: an avatar with a dot (green online, grey offline), the name and a line of numbers
+ * ("3.1 soat - 5 ta kitob oʻqigan" in the top readers list, the book count elsewhere), plus a
+ * small "time left" tag while a timer runs and the action on the right. In the ranking it also
+ * carries the position, and the signed-in person's own row is highlighted with "Siz".
  * `now` is passed in so a whole list ticks off one clock.
  */
 export function ReaderRow({
@@ -22,23 +26,29 @@ export function ReaderRow({
   action,
   onPress,
   subtitle,
+  rank,
+  highlight = false,
 }: {
   reader: Reader;
   now: number;
   action?: ReactNode;
   onPress?: () => void;
-  /** Replaces the status line (e.g. in the requests tab). */
+  /** Replaces the line of numbers (e.g. in the requests tab). */
   subtitle?: string;
+  /** Position in the ranking. */
+  rank?: number;
+  /** The signed-in person's own row. */
+  highlight?: boolean;
 }) {
   const theme = useTheme();
   const { t } = useI18n();
   const reading = readerIsReading(reader, now);
 
-  let status = reader.is_online ? t('readers.statusOnline') : t('readers.statusOffline');
-  let statusColor: 'primary' | 'textMuted' = 'textMuted';
-  if (reading) {
-    status = t('readers.timeLeft', { time: clock(Math.round((Date.parse(reader.reading_until!) - now) / 1000)) });
-    statusColor = 'primary';
+  let numbers = '';
+  if (reader.minutes_read != null) {
+    numbers = t('readers.hoursBooks', { hours: formatHours(reader.minutes_read), count: reader.finished_count ?? 0 });
+  } else if (reader.finished_count != null) {
+    numbers = t('readers.booksRead', { count: reader.finished_count });
   }
 
   return (
@@ -46,32 +56,95 @@ export function ReaderRow({
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      style={({ pressed }) => [styles.row, { paddingVertical: theme.spacing.sm, gap: theme.spacing.md }, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [
+        styles.row,
+        { paddingVertical: theme.spacing.sm, gap: theme.spacing.sm + 2 },
+        highlight && { backgroundColor: theme.colors.primarySoft, borderRadius: theme.radius.lg, paddingHorizontal: 6, marginVertical: 2 },
+        pressed && { opacity: 0.7 },
+      ]}
     >
-      <View>
-        <Avatar uri={reader.avatar_url} name={reader.display_name} size={44} />
-        {reader.is_online ? (
-          <View style={[styles.dot, { backgroundColor: theme.colors.success, borderColor: theme.colors.background }]} />
-        ) : null}
+      {rank != null ? (
+        <Text
+          style={{
+            width: 22,
+            textAlign: 'center',
+            fontSize: 15,
+            fontWeight: '800',
+            fontVariant: ['tabular-nums'],
+            color: highlight ? theme.colors.primaryOnSoft : rank <= 3 ? theme.colors.accent : theme.colors.textSubtle,
+          }}
+        >
+          {rank}
+        </Text>
+      ) : null}
+      <View accessibilityLabel={reader.is_online ? t('readers.statusOnline') : t('readers.statusOffline')}>
+        <Avatar uri={reader.avatar_url} name={reader.display_name} size={rank != null ? 42 : 44} />
+        <View
+          style={[
+            styles.dot,
+            {
+              backgroundColor: reader.is_online ? theme.colors.success : theme.colors.borderStrong,
+              borderColor: highlight ? theme.colors.primarySoft : theme.colors.background,
+            },
+          ]}
+        />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant="bodyStrong" numberOfLines={1}>
-          {reader.display_name}
-        </Text>
-        {subtitle ? (
-          <Text variant="caption" color="textMuted" numberOfLines={1}>
-            {subtitle}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {reader.display_name}
           </Text>
-        ) : (
-          <Text variant="caption" color="textMuted" numberOfLines={1}>
-            <Text variant="caption" color={statusColor} style={reading ? { fontWeight: '700' } : undefined}>
-              {status}
+          {reader.is_self ? (
+            <View style={{ backgroundColor: theme.colors.primary, borderRadius: theme.radius.pill, paddingHorizontal: 7, paddingVertical: 1 }}>
+              <Text style={{ fontSize: 10, lineHeight: 14, fontWeight: '800', letterSpacing: 0.6, color: theme.colors.textInverted }}>{t('readers.you').toUpperCase()}</Text>
+            </View>
+          ) : null}
+        </View>
+        {subtitle || numbers ? (
+          <Text variant="caption" color="textMuted" numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
+            {subtitle ?? numbers}
+          </Text>
+        ) : null}
+        {reading ? (
+          <View style={{ alignSelf: 'flex-start', backgroundColor: theme.colors.primarySoft, borderRadius: theme.radius.pill, paddingHorizontal: 8, paddingVertical: 1, marginTop: 3 }}>
+            <Text variant="micro" style={{ color: theme.colors.primaryOnSoft, fontWeight: '700' }}>
+              {t('readers.readingTag', { time: clock(Math.round((Date.parse(reader.reading_until!) - now) / 1000)) })}
             </Text>
-            {reader.finished_count != null ? ` · ${t('readers.booksRead', { count: reader.finished_count })}` : ''}
-          </Text>
-        )}
+          </View>
+        ) : null}
       </View>
       {action}
+    </Pressable>
+  );
+}
+
+/** A round icon button on the right of a ranking row (add a friend, invite, join, accept). */
+export function IconAction({
+  icon,
+  label,
+  onPress,
+  tone = 'solid',
+  disabled = false,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+  tone?: 'solid' | 'soft' | 'quiet';
+  disabled?: boolean;
+}) {
+  const theme = useTheme();
+  const background = tone === 'solid' ? theme.colors.primary : tone === 'soft' ? theme.colors.primarySoft : theme.colors.surfaceSunken;
+  const color = tone === 'solid' ? theme.colors.textInverted : tone === 'soft' ? theme.colors.primaryOnSoft : theme.colors.textMuted;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [{ width: 36, height: 36, borderRadius: 18, backgroundColor: background, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.7 }]}
+    >
+      <Ionicons name={icon} size={20} color={color} />
     </Pressable>
   );
 }

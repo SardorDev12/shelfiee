@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   foldForSearch,
   formatAuthors,
+  formatHours,
   formatPrice,
   formatWeekRange,
   isValidIsbn,
@@ -176,5 +177,14 @@ describe('readingPercent', () => {
   it('is null when nothing is tracked, and clamped to 0-100', () => {
     expect(readingPercent({ page_count: null, current_page: null, progress_percent: null })).toBeNull();
     expect(readingPercent({ page_count: 100, current_page: 250, progress_percent: null })).toBe(100);
+  });
+});
+
+describe('formatHours', () => {
+  it('turns minutes into hours with one decimal', () => {
+    expect(formatHours(186)).toBe('3.1');
+    expect(formatHours(30)).toBe('0.5');
+    expect(formatHours(0)).toBe('0.0');
+    expect(formatHours(-5)).toBe('0.0');
   });
 });

@@ -170,3 +170,8 @@ export function readingPercent(entry: { page_count: number | null; current_page:
   const raw = entry.page_count && entry.current_page ? Math.round((entry.current_page / entry.page_count) * 100) : entry.progress_percent;
   return raw == null ? null : Math.max(0, Math.min(100, raw));
 }
+
+/** Minutes as hours with one decimal: 186 -> "3.1". */
+export function formatHours(minutes: number): string {
+  return (Math.max(0, minutes) / 60).toFixed(1);
+}

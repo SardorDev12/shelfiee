@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { InviteSheet } from '@/components/InviteSheet';
-import { PillButton, ReaderRow } from '@/components/ReaderRow';
+import { IconAction, PillButton, ReaderRow } from '@/components/ReaderRow';
 import Ionicons from '@/components/Ionicons';
 import { Avatar, BackHeader, HeaderIconButton, LoadingState, Screen, Text, TextField } from '@/components/ui';
 import { confirmDialog, showDialog } from '@/features/dialog/dialog';
@@ -17,6 +17,7 @@ import {
   useFriends,
   useGlobalReaders,
   GLOBAL_PAGE_SIZE,
+  type RankingPeriod,
   useReadersNow,
   useRemoveFriend,
   useRespondFriendRequest,
@@ -46,7 +47,8 @@ export default function ReadersScreen() {
 
   const friends = useFriends();
   const [globalLimit, setGlobalLimit] = useState(GLOBAL_PAGE_SIZE);
-  const global = useGlobalReaders(globalLimit);
+  const [period, setPeriod] = useState<RankingPeriod>('month');
+  const global = useGlobalReaders(globalLimit, period);
   const requests = useFriendRequests();
   const readersNow = useReadersNow();
   const search = useSearchReaders(query);
@@ -76,6 +78,15 @@ export default function ReadersScreen() {
       offline: list.filter((reader) => !reader.is_online),
     };
   }, [friends.data, now]);
+
+  // The ranking (partner_top_readers) rows carry a position; the plain fallback list does not.
+  const ranked = (global.data ?? []).some((reader) => reader.pos != null);
+  const rankedAll = [...(global.data ?? [])].sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0));
+  const lastInPage = rankedAll.filter((reader) => !reader.is_self).at(-1)?.pos ?? 0;
+  const myRow = rankedAll.find((reader) => reader.is_self);
+  // The signed-in person is far down: their row is shown on its own under a gap, so they always see where they stand.
+  const outOfPage = myRow && (myRow.pos ?? 0) > lastInPage + 1 && rankedAll.length > 1 ? myRow : undefined;
+  const rankedRows = rankedAll.filter((reader) => reader !== outOfPage);
 
   function fail(cause: unknown) {
     void showDialog({ message: describeError(cause, t), cancelLabel: t('common.close'), actions: [] });
@@ -131,6 +142,23 @@ export default function ReadersScreen() {
       return pill(t('readers.accept'), () => respondRequest.mutate({ friendshipId: reader.friendship_id!, accept: true }, { onError: fail }));
     }
     return pill(t('readers.addFriend'), () => request(reader.user_id), 'solid', sendRequest.isPending);
+  }
+
+  /** The same actions as discoverAction, as round icons, so a ranking row keeps room for its numbers. */
+  function iconAction(reader: Reader) {
+    if (reader.is_self) return undefined;
+    if (reader.relation === 'friend') {
+      return readerIsReading(reader, now) ? (
+        <IconAction icon="play" label={t('readers.join')} tone="soft" disabled={coReading.busy} onPress={() => void coReading.joinFriend(reader.user_id)} />
+      ) : (
+        <IconAction icon="paper-plane-outline" label={t('readers.invite')} tone={reader.is_online ? 'solid' : 'quiet'} onPress={() => openInvite(reader.user_id)} />
+      );
+    }
+    if (reader.relation === 'request_sent') return <IconAction icon="time-outline" label={t('readers.requestSent')} tone="quiet" disabled onPress={() => {}} />;
+    if (reader.relation === 'request_received' && reader.friendship_id) {
+      return <IconAction icon="checkmark" label={t('readers.accept')} onPress={() => respondRequest.mutate({ friendshipId: reader.friendship_id!, accept: true }, { onError: fail })} />;
+    }
+    return <IconAction icon="person-add-outline" label={t('readers.addFriendLabel')} disabled={sendRequest.isPending} onPress={() => request(reader.user_id)} />;
   }
 
   function section(title: string, count?: number) {
@@ -249,6 +277,42 @@ export default function ReadersScreen() {
                   )
                 }
               />
+              {!searching ? (
+                <View style={{ flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.md }}>
+                  {(
+                    [
+                      ['week', t('reading.statsTabWeek')],
+                      ['month', t('reading.statsTabMonth')],
+                      ['all', t('reading.statsTabAll')],
+                    ] as const
+                  ).map(([key, label]) => {
+                    const active = key === period;
+                    return (
+                      <Pressable
+                        key={key}
+                        onPress={() => {
+                          setPeriod(key);
+                          setGlobalLimit(GLOBAL_PAGE_SIZE);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        style={{
+                          paddingHorizontal: 14,
+                          paddingVertical: 7,
+                          borderRadius: theme.radius.pill,
+                          borderWidth: 1,
+                          borderColor: active ? 'transparent' : theme.colors.border,
+                          backgroundColor: active ? theme.colors.primarySoft : theme.layer.control,
+                        }}
+                      >
+                        <Text variant="label" style={{ color: active ? theme.colors.primaryOnSoft : theme.colors.textMuted, fontWeight: '700' }}>
+                          {label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
               {searching ? (
                 search.isPending ? (
                   <LoadingState />
@@ -258,7 +322,7 @@ export default function ReadersScreen() {
                   </Text>
                 ) : (
                   (search.data ?? []).map((reader) => (
-                    <ReaderRow key={reader.user_id} reader={reader} now={now} action={discoverAction(reader)} />
+                    <ReaderRow key={reader.user_id} reader={reader} now={now} action={iconAction(reader)} />
                   ))
                 )
               ) : global.isPending ? (
@@ -267,6 +331,26 @@ export default function ReadersScreen() {
                 <Text variant="body" color="textMuted" style={{ textAlign: 'center', marginTop: theme.spacing.xl }}>
                   {t('readers.empty.global')}
                 </Text>
+              ) : ranked ? (
+                <View>
+                  {section(t('readers.top'))}
+                  {rankedRows.map((reader) => (
+                    <ReaderRow key={reader.user_id} reader={reader} now={now} rank={reader.pos} highlight={reader.is_self} action={iconAction(reader)} />
+                  ))}
+                  {outOfPage ? (
+                    <View>
+                      <Text variant="body" color="textSubtle" style={{ textAlign: 'center', letterSpacing: 4, marginVertical: 2 }}>
+                        · · ·
+                      </Text>
+                      <ReaderRow reader={outOfPage} now={now} rank={outOfPage.pos} highlight />
+                    </View>
+                  ) : null}
+                  {rankedRows.length >= globalLimit ? (
+                    <View style={{ alignItems: 'center', marginTop: theme.spacing.md }}>
+                      <PillButton label={t('readers.more')} tone="soft" onPress={() => setGlobalLimit((current) => current + GLOBAL_PAGE_SIZE)} />
+                    </View>
+                  ) : null}
+                </View>
               ) : (
                 <View>
                   {(
@@ -280,7 +364,7 @@ export default function ReadersScreen() {
                       <View key={key}>
                         {section(title)}
                         {list.map((reader) => (
-                          <ReaderRow key={reader.user_id} reader={reader} now={now} action={discoverAction(reader)} />
+                          <ReaderRow key={reader.user_id} reader={reader} now={now} action={iconAction(reader)} />
                         ))}
                       </View>
                     )

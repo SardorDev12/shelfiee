@@ -41,7 +41,23 @@ export type Reader = {
   co_session_id: string | null;
   /** How many books this reader has finished (the number only, never which books). */
   finished_count: number | null;
+  /** Minutes read in the ranking's period (top readers list only). */
+  minutes_read?: number | null;
+  /** Position in the top readers ranking (1 is the top). */
+  pos?: number;
+  /** This row is the signed-in person. */
+  is_self?: boolean;
 };
+
+export type RankingPeriod = 'week' | 'month' | 'all';
+
+/** The first day (local calendar, "YYYY-MM-DD") whose minutes count for a ranking period; null counts everything. */
+export function rankingSince(period: RankingPeriod, now: Date = new Date()): string | null {
+  if (period === 'all') return null;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const start = period === 'month' ? new Date(now.getFullYear(), now.getMonth(), 1) : new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  return `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
+}
 
 export type FriendRequest = {
   friendship_id: string;
@@ -150,17 +166,25 @@ export function useFriends() {
   });
 }
 
-/** Every reader in the app (the "Global" tab): reading now first, then online, then by name. */
+/**
+ * The "Global" tab: top readers by minutes read in the chosen period, the signed-in person included
+ * (partner_top_readers, 0047). Until that migration is run it falls back to the plain list of
+ * everyone (partner_list_global), so the tab keeps working, just without the ranking.
+ */
 export const GLOBAL_PAGE_SIZE = 50;
 
-export function useGlobalReaders(limit: number) {
+export function useGlobalReaders(limit: number, period: RankingPeriod) {
   const { user } = useAuth();
+  const since = rankingSince(period);
   return useQuery({
-    queryKey: queryKeys.partners.global(user?.id ?? 'anonymous', limit),
+    queryKey: queryKeys.partners.global(user?.id ?? 'anonymous', limit, since),
     enabled: Boolean(user),
     refetchInterval: LIST_REFRESH_MS,
     placeholderData: (previous) => previous,
     queryFn: async (): Promise<Reader[]> => {
+      const ranked = await supabase.rpc('partner_top_readers', { p_since: since, p_limit: limit, p_offset: 0 });
+      if (!ranked.error) return (ranked.data ?? []) as Reader[];
+
       const { data, error } = await supabase.rpc('partner_list_global', { p_limit: limit, p_offset: 0 });
       if (error) throw error;
       return (data ?? []) as Reader[];
