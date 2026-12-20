@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { BackHeader, Button, Card, Screen, Text, TextField } from '@/components/ui';
@@ -158,10 +158,30 @@ async function copyText(value: string): Promise<'copied' | 'shared'> {
   return 'shared';
 }
 
-function AccountCard({ user, isAdmin, hasRealEmail }: { user: AccountUser; isAdmin: boolean; hasRealEmail: boolean }) {
+function AccountCard({ user: savedUser, isAdmin }: { user: AccountUser; isAdmin: boolean; hasRealEmail: boolean }) {
   const theme = useTheme();
   const { t } = useI18n();
+  // The saved session can be stale (an email confirmed in another tab or on another device), so ask the server once.
+  const [fresh, setFresh] = useState<AccountUser>(null);
+  const [resent, setResent] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (alive && data.user) setFresh(data.user);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const user = fresh ?? savedUser;
+
   const email = user?.email ?? '';
+  const realEmail = Boolean(email) && !email.endsWith('@telegram.local');
+  // Added on this page but not confirmed yet: Supabase keeps the old address until the link is opened.
+  const pendingEmail = !realEmail && typeof user?.new_email === 'string' ? user.new_email : '';
   const telegramId = TELEGRAM_EMAIL.exec(email)?.[1] ?? null;
   const provider = telegramId ? 'telegram' : String(user?.app_metadata?.provider ?? 'email');
   const via = provider === 'telegram' || provider === 'google' || provider === 'apple' ? provider : 'email';
@@ -172,6 +192,15 @@ function AccountCard({ user, isAdmin, hasRealEmail }: { user: AccountUser; isAdm
     email: t('security.account.via.email'),
   }[via];
   const name = typeof user?.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : '';
+
+  async function resend() {
+    try {
+      const { error } = await supabase.auth.resend({ type: 'email_change', email: pendingEmail });
+      if (!error) setResent(true);
+    } catch {
+      // Not sent; the button stays so it can be tried again.
+    }
+  }
 
   return (
     <Card>
@@ -188,11 +217,33 @@ function AccountCard({ user, isAdmin, hasRealEmail }: { user: AccountUser; isAdm
       ) : null}
       <View style={{ marginTop: theme.spacing.sm }}>
         {telegramId ? <AccountLine label={t('security.account.telegramId')} value={telegramId} copyable /> : null}
-        {hasRealEmail ? (
+        {realEmail ? (
           <AccountLine label={t('auth.email')} value={email} copyable />
+        ) : pendingEmail ? (
+          <AccountLine label={t('auth.email')} value={pendingEmail} copyable />
         ) : (
           <AccountLine label={t('auth.email')} value={t('security.account.noEmail')} muted />
         )}
+        {pendingEmail ? (
+          <View style={[styles.line, { borderTopColor: theme.colors.border, alignItems: 'flex-start' }]}>
+            <Text variant="caption" color="textMuted" style={styles.lineLabel}>
+              {t('security.account.pending')}
+            </Text>
+            <Text variant="caption" style={styles.lineValue}>
+              {t('security.account.pendingHint', { email: pendingEmail })}
+            </Text>
+            <Pressable
+              onPress={() => void resend()}
+              disabled={resent}
+              accessibilityRole="button"
+              style={[styles.copy, { backgroundColor: theme.colors.surfaceSunken, opacity: resent ? 0.6 : 1 }]}
+            >
+              <Text variant="caption" style={{ fontWeight: '700' }}>
+                {resent ? t('security.account.resent') : t('security.account.resend')}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
         {user?.id ? <AccountLine label={t('security.account.userId')} value={user.id} copyable small /> : null}
         <AccountLine label={t('security.account.role')} value={isAdmin ? t('security.account.admin') : t('security.account.member')} />
       </View>
