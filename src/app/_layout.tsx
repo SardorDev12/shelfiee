@@ -31,6 +31,7 @@ import { WebFocusFix } from '@/components/WebFocusFix';
 import { UpdateAvailableModal } from '@/components/UpdateAvailableModal';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { I18nProvider, useI18n } from '@/lib/i18n';
+import { rememberPendingRoute, takePendingRoute } from '@/lib/pendingRoute';
 import { ThemeProvider, useTheme } from '@/theme';
 
 // Expo Router hides the native splash screen itself as soon as this module's
@@ -357,7 +358,10 @@ function RootNavigator() {
       // sign-in actually succeeded, leaving it spinning on its loading state
       // forever. Skipping only the sign-in redirect fixes that.
       if (!inAuthGroup && !isAuthFlowRoute && !isPublicRoute) {
-        router.replace('/(auth)/sign-in');
+        // A shared link (like a friend's year story) should still open after sign-in.
+        const here = Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : pathname;
+        void rememberPendingRoute(here).finally(() => router.replace('/(auth)/sign-in'));
+        return;
       }
       return;
     }
@@ -368,9 +372,9 @@ function RootNavigator() {
     }
 
     if (!needsOnboarding && (inAuthGroup || onOnboarding || isAuthFlowRoute)) {
-      router.replace('/(tabs)');
+      void takePendingRoute().then((path) => router.replace((path ?? '/(tabs)') as never));
     }
-  }, [session, needsOnboarding, initializing, navigationReady, segments, router]);
+  }, [session, needsOnboarding, initializing, navigationReady, segments, pathname, router]);
 
   // Until the saved session (and, the first time, the profile) is read, show the
   // app's own shape instead of a lone spinner.

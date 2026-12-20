@@ -24,7 +24,7 @@ const input = { review, name: 'A', tr, locale: 'en' as never, categoryLabel: (id
 
 describe('shareLink', () => {
   it('carries campaign tags and no reader id', () => {
-    expect(shareLink(2026)).toBe('https://shelfiee.uz/?utm_campaign=year_in_shelfiee_2026&utm_medium=shared_link');
+    expect(shareLink(2026)).toBe('https://shelfiee.uz/reading/year?year=2026&utm_campaign=year_in_shelfiee_2026&utm_medium=shared_link');
   });
 });
 
