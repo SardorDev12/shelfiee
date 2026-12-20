@@ -41,7 +41,8 @@ deploy creates a second, stray Worker.
   Worker; exclude `admin/*, landing/*, docs/*` for the app Worker, so unrelated commits
   do not queue builds.
 
-## Still on an old name
+## Test builds
 
-The preview/staging web address is still `test.kitobjavonim.uz` in `.env.staging`, `eas.json`
-and `eas-update.yml`. Change those together once its new address is decided.
+There is no separate staging web address any more. The test/preview builds (`.env.staging`, `eas.json`,
+`eas-update.yml`) use `https://app.shelfiee.uz` as `EXPO_PUBLIC_WEB_ORIGIN`, which only affects the
+link in "Share listing".

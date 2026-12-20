@@ -221,10 +221,8 @@ https://app.shelfiee.uz/**
 (The consumer app lives at the `app.` subdomain — `shelfiee.uz` itself is
 the marketing landing page, see `landing/README.md`.)
 
-Add the staging Worker's URL too if you want confirmation emails to work
-there for testing (`https://test.kitobjavonim.uz/**`
-at the time of writing — staging Workers can get redeployed under a new URL,
-so confirm this is still current before pasting it in).
+There is no separate staging site at the moment. If you bring one back, add its URL to this
+list the same way, or confirmation emails sent from it will not redirect.
 
 ### Turn Confirm email on
 

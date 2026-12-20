@@ -303,7 +303,7 @@ function RootNavigator() {
   // that way it's right regardless of which .env the build happened to be
   // made with, and it's what actually lets a staging and a production tab
   // sit side by side without looking identical. `test.` covers the current
-  // staging domain (test.kitobjavonim.uz); `staging` is kept too for the
+  // staging domain (a `test.` address, which no longer exists); `staging` is kept too for the
   // Worker's old *.workers.dev URL, in case that's ever opened directly.
   useEffect(() => {
     if (Platform.OS === 'web') {

@@ -45,7 +45,7 @@ jobs:
           - channel: preview
             supabase_url: https://ahpsnvxpduaqrkvmpfck.supabase.co
             supabase_anon_key: sb_publishable_nM9zD2eA5FtbkwEG_ISdnQ_W8ae4FQ3
-            web_origin: https://test.kitobjavonim.uz
+            web_origin: https://app.shelfiee.uz
           - channel: production
             supabase_url: https://zsrhzjujoahresqfhpks.supabase.co
             supabase_anon_key: sb_publishable_jsqMsYY3fmBTkIyrcD8E7g_ve9Ef1Ww
