@@ -606,7 +606,7 @@ const summary: SlideDef = {
                 <ActionButton ctx={ctx} label={ctx.tr('yir.share')} primary onPress={ctx.onShare} />
                 <ActionButton ctx={ctx} label={ctx.tr('yir.replay')} onPress={ctx.onReplay} />
               </View>
-              {ctx.onVideo ? <ActionButton ctx={ctx} label={ctx.tr('yir.video.button', { seconds: 60 })} onPress={ctx.onVideo} /> : null}
+              {ctx.onVideo ? <ActionButton ctx={ctx} label={ctx.tr('yir.video.button', { seconds: 60 })} onPress={ctx.onVideo} wide /> : null}
             </View>
             <ActionButton ctx={ctx} label={ctx.tr('yir.close')} quiet onPress={ctx.onClose} />
           </>
@@ -616,15 +616,18 @@ const summary: SlideDef = {
   },
 };
 
-function ActionButton({ ctx, label, onPress, primary, quiet }: { ctx: SlideCtx; label: string; onPress: () => void; primary?: boolean; quiet?: boolean }) {
+/** `wide` is for a button alone on its own line: a flexible height would collapse to nothing there on a phone, so it gets a fixed one. */
+function ActionButton({ ctx, label, onPress, primary, quiet, wide }: { ctx: SlideCtx; label: string; onPress: () => void; primary?: boolean; quiet?: boolean; wide?: boolean }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       style={({ pressed }) => [
         {
-          flex: quiet ? undefined : 1,
+          flex: quiet || wide ? undefined : 1,
+          alignSelf: wide ? 'stretch' : undefined,
           height: 50 * ctx.s,
+          minHeight: 50 * ctx.s,
           borderRadius: 25 * ctx.s,
           alignItems: 'center',
           justifyContent: 'center',
