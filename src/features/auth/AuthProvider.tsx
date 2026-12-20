@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isAuthRetryableFetchError, type Session, type User } from '@supabase/supabase-js';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState, Platform } from 'react-native';
 
 import { readStoredSession, supabase } from '@/lib/supabase';
 import type { Profile } from '@/types/database';
@@ -188,6 +189,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       subscription.subscription.unsubscribe();
     };
   }, [loadProfile]);
+
+  // A saved sign-in stays valid until its token runs out (up to an hour), even if the account was
+  // deleted or its sessions were ended in the admin panel. So ask the server, now and whenever the app
+  // comes back to the front, and sign out if the account or session is gone. A network error says
+  // nothing about that, so only a clear 401/403/404 answer signs the person out.
+  const signedInUserId = session?.user.id;
+  useEffect(() => {
+    if (!signedInUserId) return;
+    let last = 0;
+
+    async function check() {
+      const { data, error } = await supabase.auth.getUser();
+      if (data.user || !error || isAuthRetryableFetchError(error)) return;
+      if (error.status === 401 || error.status === 403 || error.status === 404) {
+        writeCachedProfile(signedInUserId as string, null);
+        // 'local': the server already no longer knows this session, so only forget it on this device.
+        await supabase.auth.signOut({ scope: 'local' });
+        setProfile(null);
+        setSetupError(null);
+      }
+    }
+
+    function run() {
+      const now = Date.now();
+      if (now - last < 60_000) return;
+      last = now;
+      void check();
+    }
+
+    run();
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') run();
+    });
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') run();
+    };
+    if (Platform.OS === 'web') document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      appState.remove();
+      if (Platform.OS === 'web') document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [signedInUserId]);
 
   const value = useMemo<AuthValue>(
     () => ({
