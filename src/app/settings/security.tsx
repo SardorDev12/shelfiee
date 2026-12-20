@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { BackHeader, Button, Card, Screen, Text, TextField } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -23,7 +23,7 @@ import { useTheme } from '@/theme';
 export default function SecurityScreen() {
   const theme = useTheme();
   const { t } = useI18n();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
 
   const currentEmail = user?.email ?? '';
   const hasRealEmail = Boolean(currentEmail) && !currentEmail.endsWith('@telegram.local');
@@ -80,16 +80,9 @@ export default function SecurityScreen() {
           </Text>
         </View>
 
-        {hasRealEmail ? (
-          <Card>
-            <Text variant="label" color="textMuted">
-              {t('auth.email')}
-            </Text>
-            <Text variant="body" style={{ marginTop: 4 }}>
-              {currentEmail}
-            </Text>
-          </Card>
-        ) : (
+        <AccountCard user={user} isAdmin={Boolean(profile?.is_admin)} hasRealEmail={hasRealEmail} />
+
+        {hasRealEmail ? null : (
           <TextField
             label={t('auth.email')}
             hint={t('security.emailHint')}
@@ -151,7 +144,108 @@ export default function SecurityScreen() {
   );
 }
 
+type AccountUser = ReturnType<typeof useAuth>['user'];
+
+const TELEGRAM_EMAIL = /^tg_(\d+)@telegram\.local$/;
+
+/** Copies on the web; on phones it opens the share sheet (which has Copy), so no new native module is needed. */
+async function copyText(value: string): Promise<'copied' | 'shared'> {
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return 'copied';
+  }
+  await Share.share({ message: value });
+  return 'shared';
+}
+
+function AccountCard({ user, isAdmin, hasRealEmail }: { user: AccountUser; isAdmin: boolean; hasRealEmail: boolean }) {
+  const theme = useTheme();
+  const { t } = useI18n();
+  const email = user?.email ?? '';
+  const telegramId = TELEGRAM_EMAIL.exec(email)?.[1] ?? null;
+  const provider = telegramId ? 'telegram' : String(user?.app_metadata?.provider ?? 'email');
+  const via = provider === 'telegram' || provider === 'google' || provider === 'apple' ? provider : 'email';
+  const viaLabel = {
+    telegram: t('security.account.via.telegram'),
+    google: t('security.account.via.google'),
+    apple: t('security.account.via.apple'),
+    email: t('security.account.via.email'),
+  }[via];
+  const name = typeof user?.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : '';
+
+  return (
+    <Card>
+      <Text variant="label" color="textMuted">
+        {t('security.account.heading')}
+      </Text>
+      <Text variant="body" style={{ marginTop: 6, fontWeight: '700' }}>
+        {viaLabel}
+      </Text>
+      {via === 'telegram' && name ? (
+        <Text variant="caption" color="textMuted">
+          {name}
+        </Text>
+      ) : null}
+      <View style={{ marginTop: theme.spacing.sm }}>
+        {telegramId ? <AccountLine label={t('security.account.telegramId')} value={telegramId} copyable /> : null}
+        {hasRealEmail ? (
+          <AccountLine label={t('auth.email')} value={email} copyable />
+        ) : (
+          <AccountLine label={t('auth.email')} value={t('security.account.noEmail')} muted />
+        )}
+        {user?.id ? <AccountLine label={t('security.account.userId')} value={user.id} copyable small /> : null}
+        <AccountLine label={t('security.account.role')} value={isAdmin ? t('security.account.admin') : t('security.account.member')} />
+      </View>
+    </Card>
+  );
+}
+
+function AccountLine({ label, value, copyable, muted, small }: { label: string; value: string; copyable?: boolean; muted?: boolean; small?: boolean }) {
+  const theme = useTheme();
+  const { t } = useI18n();
+  const [done, setDone] = useState(false);
+
+  async function copy() {
+    try {
+      const result = await copyText(value);
+      if (result === 'copied') {
+        setDone(true);
+        setTimeout(() => setDone(false), 1800);
+      }
+    } catch {
+      // The reader closed the sheet or the browser refused: nothing to do.
+    }
+  }
+
+  return (
+    <View style={[styles.line, { borderTopColor: theme.colors.border }]}>
+      <Text variant="caption" color="textMuted" style={styles.lineLabel}>
+        {label}
+      </Text>
+      <Text variant={small ? 'caption' : 'body'} color={muted ? 'textMuted' : 'text'} style={styles.lineValue} selectable>
+        {value}
+      </Text>
+      {copyable ? (
+        <Pressable
+          onPress={() => void copy()}
+          accessibilityRole="button"
+          accessibilityLabel={`${Platform.OS === 'web' ? t('security.account.copy') : t('security.account.share')}: ${label}`}
+          style={[styles.copy, { backgroundColor: theme.colors.surfaceSunken }]}
+        >
+          <Text variant="caption" style={{ fontWeight: '700' }}>
+            {done ? t('security.account.copied') : Platform.OS === 'web' ? t('security.account.copy') : t('security.account.share')}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  line: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  lineLabel: { width: 96 },
+  lineValue: { flex: 1, minWidth: 0 },
+  copy: { borderRadius: 99, paddingHorizontal: 12, paddingVertical: 5 },
   fill: { flex: 1 },
   container: { width: '100%', alignSelf: 'center' },
 });
