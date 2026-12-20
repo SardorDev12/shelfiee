@@ -73,6 +73,9 @@ export type CoSessionInfo = {
   duration_sec: number;
 };
 
+/** A shared session during its one-minute wait (see 0050_coreading_lobby.sql). */
+export type CoLobbyInfo = CoSessionInfo & { waiting: boolean };
+
 export type CoInvite = {
   session_id: string;
   host_id: string;
@@ -276,6 +279,49 @@ export function useCreateCoSession() {
     onSuccess: invalidate,
   });
 }
+
+/**
+ * Opens a shared session in its one-minute wait. Null when the database does not know the wait yet
+ * (migration 0050 not run): the caller then starts the session at once, as before.
+ */
+export function useCreateCoLobby() {
+  const invalidate = useInvalidatePartners();
+  return useMutation({
+    mutationFn: async ({ invitees, duration }: { invitees: string[]; duration: number }): Promise<CoLobbyInfo | null> => {
+      const { data, error } = await supabase.rpc('co_lobby_create', { p_duration: duration, p_invitees: invitees });
+      if (error) {
+        if (error.code === 'PGRST202' || /could not find the function/i.test(error.message)) return null;
+        throw error;
+      }
+      return data as CoLobbyInfo;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+/** The host's calls during the wait. */
+export const coLobby = {
+  info: async (sessionId: string): Promise<CoLobbyInfo | null> => {
+    const { data, error } = await supabase.rpc('co_lobby_info', { p_session: sessionId });
+    if (error) throw error;
+    const row = data as CoLobbyInfo | null;
+    return row && row.session_id ? row : null;
+  },
+  start: async (sessionId: string): Promise<CoLobbyInfo> => {
+    const { data, error } = await supabase.rpc('co_lobby_start', { p_session: sessionId });
+    if (error) throw error;
+    return data as CoLobbyInfo;
+  },
+  wait: async (sessionId: string): Promise<CoLobbyInfo> => {
+    const { data, error } = await supabase.rpc('co_lobby_wait', { p_session: sessionId });
+    if (error) throw error;
+    return data as CoLobbyInfo;
+  },
+  cancel: async (sessionId: string): Promise<void> => {
+    const { error } = await supabase.rpc('co_lobby_cancel', { p_session: sessionId });
+    if (error) throw error;
+  },
+};
 
 /** Joins a friend who is reading right now. */
 export function useJoinFriendReading() {

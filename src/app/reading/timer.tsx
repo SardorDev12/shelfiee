@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@/components/Ionicons';
 import { BookCover } from '@/components/BookCover';
 import { CoMembersRow } from '@/components/CoMembersRow';
+import { CoLobby } from '@/features/partners/CoLobby';
 import { ProgressRing } from '@/components/ProgressRing';
 import { Button, Text } from '@/components/ui';
 import { confirmDialog } from '@/features/dialog/dialog';
@@ -26,6 +27,7 @@ import {
   remainingSeconds,
   resumeSession,
   SESSION_SECONDS,
+  sessionNotStarted,
   startSession,
   useNow,
   useReadingSession,
@@ -74,7 +76,8 @@ export default function ReadingTimerScreen() {
 
   const remaining = session ? remainingSeconds(session, now) : 0;
   const elapsed = session ? elapsedSeconds(session, now) : 0;
-  const done = Boolean(session) && remaining === 0;
+  const notStarted = Boolean(session) && sessionNotStarted(session!, now);
+  const done = Boolean(session) && !notStarted && remaining === 0;
   // The ring is the 30-minute goal. Past it the session keeps counting up until the reader finishes it.
   const goal = session ? goalSeconds(session) : SESSION_SECONDS;
   const goalLeft = session ? goalRemainingSeconds(session, now) : 0;
@@ -187,6 +190,9 @@ export default function ReadingTimerScreen() {
       />
     );
   }
+
+  // A shared session still waiting for its start: the one-minute wait, then the 3-2-1.
+  if (notStarted && session.coSessionId) return <CoLobby session={session} entry={entry} now={now} />;
 
   if (done) {
     return <DoneView minutes={Math.max(1, Math.round(session.durationSec / 60))} entry={entry} />;

@@ -18,6 +18,11 @@ export type ReadingSession = {
   logged?: boolean;
   /** Set when this is a session read together with friends (the shared session's id). */
   coSessionId?: string;
+  /**
+   * Waiting for a friend to join before the shared session starts. While set,
+   * startedAt is the end of the wait (not a start) and nothing counts as read.
+   */
+  lobby?: boolean;
 };
 
 /** The reading goal of one session: the ring fills and the reader is congratulated at this point. */
@@ -104,6 +109,32 @@ export function startSession(
   persist();
   emit();
   notify('start', session);
+}
+
+/** Opens the one-minute wait of a shared session: no timer runs, and nothing is synced or shown to friends yet. */
+export function startLobby(entryId: string, durationSec: number, deadline: number, coSessionId: string) {
+  session = { id: newSessionId(), entryId, durationSec, startedAt: deadline, pausedAt: null, pausedMs: 0, coSessionId, lobby: true };
+  persist();
+  emit();
+}
+
+/**
+ * The server moved the shared session on: a new end of the wait (startedAt, lobby stays true), or the
+ * real start (lobby false). Starting it for real is reported like any other start.
+ */
+export function updateLobby(startedAt: number, lobby: boolean) {
+  if (!session || !session.lobby) return;
+  const wasLobby = session.lobby;
+  session = { ...session, startedAt, pausedMs: 0, ...(lobby ? { lobby: true } : { lobby: undefined }) };
+  if (!lobby) delete session.lobby;
+  persist();
+  emit();
+  if (wasLobby && !lobby) notify('start', session);
+}
+
+/** True until a session has really started: waiting for a friend, or the last seconds before the shared start. */
+export function sessionNotStarted(s: ReadingSession, now: number = Date.now()): boolean {
+  return Boolean(s.lobby) || now < s.startedAt;
 }
 
 export function pauseSession(now: number = Date.now()) {

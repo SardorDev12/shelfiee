@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { useAuth } from '@/features/auth/AuthProvider';
-import { getSessionSnapshot, remainingSeconds, useReadingSession } from '@/features/reading/readingTimer';
+import { getSessionSnapshot, remainingSeconds, sessionNotStarted, useReadingSession } from '@/features/reading/readingTimer';
 import { supabase } from '@/lib/supabase';
 
 const BEAT_MS = 45_000;
@@ -31,7 +31,7 @@ export function PresenceBeat() {
       let started: string | null = null;
       let until: string | null = null;
       let co: string | null = null;
-      if (current && current.pausedAt === null) {
+      if (current && current.pausedAt === null && !sessionNotStarted(current)) {
         const left = remainingSeconds(current);
         if (left > 0) {
           const end = Date.now() + left * 1000;

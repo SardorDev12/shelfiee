@@ -2,11 +2,12 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { showDialog } from '@/features/dialog/dialog';
-import { getSessionSnapshot, startSession, SESSION_SECONDS } from '@/features/reading/readingTimer';
+import { getSessionSnapshot, startLobby, startSession, SESSION_SECONDS } from '@/features/reading/readingTimer';
 import { useReadingBook } from '@/features/reading/useReadingBook';
 import { describeError } from '@/lib/errors';
 import { useI18n } from '@/lib/i18n';
 import {
+  useCreateCoLobby,
   useCreateCoSession,
   useJoinFriendReading,
   useRespondCoInvite,
@@ -23,6 +24,7 @@ export function useCoReading() {
   const { t } = useI18n();
   const book = useReadingBook();
   const create = useCreateCoSession();
+  const createLobby = useCreateCoLobby();
   const join = useJoinFriendReading();
   const respond = useRespondCoInvite();
   const [busy, setBusy] = useState(false);
@@ -69,6 +71,14 @@ export function useCoReading() {
     startWith: (friendIds: string[]) =>
       guarded(async () => {
         if (!ready()) return;
+        // Invited friends get a minute to join first; the timer starts when one does, when the
+        // reader presses start, or after they choose to start alone.
+        const lobby = friendIds.length > 0 && book ? await createLobby.mutateAsync({ invitees: friendIds, duration: SESSION_SECONDS }) : null;
+        if (lobby && book) {
+          startLobby(book.id, lobby.duration_sec, Date.parse(lobby.started_at), lobby.session_id);
+          router.push('/reading/timer');
+          return;
+        }
         run(await create.mutateAsync({ invitees: friendIds, duration: SESSION_SECONDS }));
       }),
     /** Joins a friend who is reading right now. */
