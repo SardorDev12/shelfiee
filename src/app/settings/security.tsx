@@ -164,6 +164,7 @@ function AccountCard({ user: savedUser }: { user: AccountUser }) {
   // The saved session can be stale (an email confirmed in another tab or on another device), so ask the server once.
   const [fresh, setFresh] = useState<AccountUser>(null);
   const [resent, setResent] = useState(false);
+  const [resendError, setResendError] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
     supabase.auth
@@ -185,11 +186,14 @@ function AccountCard({ user: savedUser }: { user: AccountUser }) {
   const telegramId = TELEGRAM_EMAIL.exec(email)?.[1] ?? null;
 
   async function resend() {
+    setResendError(null);
     try {
       const { error } = await supabase.auth.resend({ type: 'email_change', email: pendingEmail });
-      if (!error) setResent(true);
-    } catch {
+      if (error) setResendError(error.message);
+      else setResent(true);
+    } catch (cause) {
       // Not sent; the button stays so it can be tried again.
+      setResendError(cause instanceof Error ? cause.message : String(cause));
     }
   }
 
@@ -222,6 +226,11 @@ function AccountCard({ user: savedUser }: { user: AccountUser }) {
             </Text>
           </Pressable>
         </View>
+      ) : null}
+      {resendError ? (
+        <Text variant="caption" color="danger" style={{ marginTop: theme.spacing.xs }}>
+          {resendError}
+        </Text>
       ) : null}
     </Card>
   );
