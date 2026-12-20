@@ -126,7 +126,7 @@ td.c, th.c { width: 36px; padding-right: 0; }
 .cov.lg { width: 64px; height: 92px; border-radius: 6px; }
 .more { text-align: center; padding: 14px; }
 .bulk { display: none; align-items: center; gap: 10px; background: var(--soft); color: var(--onsoft); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 16px; margin-bottom: 12px; }
-.bulk.on { display: flex; }
+.bulk.on { display: flex; position: fixed; z-index: 15; bottom: 20px; left: calc(236px + (100vw - 236px) / 2); transform: translateX(-50%); width: min(720px, calc(100vw - 236px - 48px)); margin: 0; box-shadow: var(--pop); }
 .bulk .btn { background: var(--panel); color: var(--text); }
 .bulk .btn.g { background: none; border-color: transparent; color: var(--onsoft); }
 .bulk .btn.g:hover { background: rgba(127, 127, 127, 0.2); }
@@ -184,4 +184,5 @@ td.c, th.c { width: 36px; padding-right: 0; }
   .main { padding: 0 16px 30px; }
   .split { grid-template-columns: 1fr; } .detail { position: static; }
   .search { min-width: 0; margin-left: 0; flex: 1; }
+  .bulk.on { left: 50%; width: calc(100vw - 32px); }
 }
