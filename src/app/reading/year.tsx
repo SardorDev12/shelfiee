@@ -77,6 +77,7 @@ export default function YearReviewScreen() {
   const hasStory = !isPending && review.booksFinished > 0;
   // The music stays on through card changes and presses, but stops while the share sheet is up.
   const [sharing, setSharing] = useState(false);
+  const [copied, setCopied] = useState(false);
   const music = useStoryMusic({ enabled: hasStory, playing: !sharing });
 
   const close = useCallback(() => {
@@ -144,7 +145,12 @@ export default function YearReviewScreen() {
   function share() {
     setSharing(true);
     setPaused(true);
-    void shareYearImage({ cardRef, card: slideCard, message: slideMessage, dialogTitle: t('yir.summary.title', { year: review.year }) }).finally(() => {
+    void shareYearImage({ cardRef, card: slideCard, message: slideMessage, dialogTitle: t('yir.summary.title', { year: review.year }),
+      onCopied: () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2500);
+      },
+    }).finally(() => {
       setSharing(false);
       setPaused(false);
     });
@@ -245,6 +251,16 @@ export default function YearReviewScreen() {
           </View>
         </View>
 
+        {copied ? (
+          <View style={[styles.shareRow, { top: insets.top + 64 }]} pointerEvents="none">
+            <View style={styles.copiedTag}>
+              <Text variant="caption" style={{ color: '#fff', fontWeight: '700' }}>
+                {t('yir.share.copied')}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
         {/* Share this slide: a pill at the bottom. The last slide has its own buttons. */}
         {isLast ? null : (
           <View style={[styles.shareRow, { bottom: insets.bottom + 22 }]} pointerEvents="box-none">
@@ -278,5 +294,6 @@ const styles = StyleSheet.create({
   closeRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 10 },
   shareRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   sharePill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 26, paddingVertical: 12, borderRadius: 99, backgroundColor: '#fff' },
+  copiedTag: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99, backgroundColor: 'rgba(0,0,0,0.6)' },
   close: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.28)', alignItems: 'center', justifyContent: 'center' },
 });

@@ -518,6 +518,7 @@ export const en = {
   'yir.share.header': '📚 My {{year}} on Shelfiee:',
   'yir.share.persona': 'I am: {{name}} {{emoji}}',
   'yir.share.invite': 'See yours:',
+  'yir.share.copied': 'Copied: paste it into a chat',
   'yir.music': 'Music',
   'readers.invite.title': 'Invite to read together',
   'readers.invite.sub': '{{minutes}} min · starts together · everyone reads their own book',

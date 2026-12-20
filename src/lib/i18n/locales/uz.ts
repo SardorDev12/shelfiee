@@ -521,6 +521,7 @@ export const uz: LocaleCatalogue = {
   'yir.share.header': '📚 Mening {{year}}-yilim Shelfieeda:',
   'yir.share.persona': 'Men — {{name}} {{emoji}}',
   'yir.share.invite': "Siznikini ham koʻring:",
+  'yir.share.copied': "Nusxalandi: chatga qoʻying",
   'yir.music': 'Musiqa',
   'readers.invite.title': 'Birga o‘qishga taklif',
   'readers.invite.sub': '{{minutes}} daqiqa · bir vaqtda boshlanadi · har kim o‘z kitobini o‘qiydi',

@@ -3,7 +3,7 @@ import type { View } from 'react-native';
 import { CARD_HEIGHT, CARD_WIDTH } from './ShareCard';
 import type { ShareCardData } from './card';
 
-export type ShareYearImageInput = { cardRef: React.RefObject<View | null>; card: ShareCardData; message: string; dialogTitle: string };
+export type ShareYearImageInput = { cardRef: React.RefObject<View | null>; card: ShareCardData; message: string; dialogTitle: string; /** Web on a computer: the picture and text were put on the clipboard. */ onCopied?: () => void };
 
 /**
  * Shares the picture of the year together with the text (web): the card is
@@ -12,7 +12,7 @@ export type ShareYearImageInput = { cardRef: React.RefObject<View | null>; card:
  * captures the real view, is in shareImage.native.ts.
  */
 export async function shareYearImage(input: ShareYearImageInput): Promise<boolean> {
-  return shareOnWeb(input.card, input.message, input.dialogTitle);
+  return shareOnWeb(input.card, input.message, input.dialogTitle, input.onCopied);
 }
 
 // ---------------------------------------------------------------------------
@@ -129,10 +129,27 @@ export async function drawYearCard(card: ShareCardData, iconUrl: string): Promis
   return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
 }
 
-async function shareOnWeb(card: ShareCardData, message: string, title: string): Promise<boolean> {
+/** A computer (mouse, not a touch screen) that lets the page write images to the clipboard. */
+function canCopyToClipboard(): boolean {
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) return false;
+  return !window.matchMedia('(pointer: coarse)').matches;
+}
+
+async function shareOnWeb(card: ShareCardData, message: string, title: string, onCopied?: () => void): Promise<boolean> {
   const iconUrl = resolveIconUrl();
   const blob = await drawYearCard(card, iconUrl);
   if (!blob) return false;
+  // On a computer the share sheet's Copy pastes the picture twice in some apps, so the picture and the
+  // invite text go straight to the clipboard: one paste, one image.
+  if (canCopyToClipboard()) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob, 'text/plain': new Blob([message], { type: 'text/plain' }) })]);
+      onCopied?.();
+      return true;
+    } catch {
+      // Refused (permission, or the browser wants one type only): carry on with the share sheet or the download.
+    }
+  }
   const file = new File([blob], 'shelfiee-yil-yakunlari.png', { type: 'image/png' });
   const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
   try {

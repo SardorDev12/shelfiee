@@ -535,6 +535,7 @@ export const ru: LocaleCatalogue = {
   'yir.share.header': '📚 Мой {{year}} год в Shelfiee:',
   'yir.share.persona': 'Я — {{name}} {{emoji}}',
   'yir.share.invite': 'Посмотрите свой:',
+  'yir.share.copied': 'Скопировано: вставьте в чат',
   'yir.music': 'Музыка',
   'readers.invite.title': 'Пригласить читать вместе',
   'readers.invite.sub': '{{minutes}} мин · старт вместе · каждый читает свою книгу',

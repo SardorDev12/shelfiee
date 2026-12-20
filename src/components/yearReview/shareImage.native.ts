@@ -2,7 +2,7 @@ import { Share, type View } from 'react-native';
 
 import type { ShareCardData } from './card';
 
-export type ShareYearImageInput = { cardRef: React.RefObject<View | null>; card: ShareCardData; message: string; dialogTitle: string };
+export type ShareYearImageInput = { cardRef: React.RefObject<View | null>; card: ShareCardData; message: string; dialogTitle: string; onCopied?: () => void };
 
 /**
  * Shares the picture of the year together with the text (phones).
