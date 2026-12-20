@@ -29,7 +29,7 @@ export function LoginScreen({ notice }: { notice?: string }) {
     <div className="login">
       <form onSubmit={handleSubmit} className="card pad">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span className="logo" />
+          <img className="logo" src="/logo.png" alt="" />
           <div>
           <h1 style={{ fontSize: 20, margin: 0 }}>Shelfiee admin</h1>
           <p className="text-muted" style={{ margin: '4px 0 0', fontSize: 13 }}>

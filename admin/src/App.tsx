@@ -98,6 +98,11 @@ export function App() {
   if (auth.status === 'signed-out') return <LoginScreen notice={auth.notice} />;
 
   const openReports = stats.data?.open_reports ?? 0;
+  const counts: Partial<Record<Section, number>> = {
+    users: stats.data?.total_users,
+    books: stats.data?.total_books,
+    listings: stats.data?.total_listings,
+  };
   const isProduction = String(import.meta.env.VITE_SUPABASE_URL ?? '').includes(PRODUCTION_PROJECT);
   const seedFor = (id: Section) => (seed && seed.section === id ? seed : null);
 
@@ -105,7 +110,7 @@ export function App() {
     <div className="app">
       <nav className="side" aria-label="Sections">
         <div className="brand">
-          <span className="logo" />
+          <img className="logo" src="/logo.png" alt="" />
           Shelfiee
           <span className={`env${isProduction ? '' : ' warn'}`}>{isProduction ? 'PRODUCTION' : 'STAGING'}</span>
         </div>
@@ -119,6 +124,7 @@ export function App() {
                 </span>
                 {SECTION_LABELS[item.id]}
                 {item.id === 'reports' && openReports > 0 ? <span className="n">{openReports}</span> : null}
+                {counts[item.id] != null ? <span className="c">{counts[item.id]?.toLocaleString()}</span> : null}
               </button>
             ))}
           </div>
@@ -159,12 +165,13 @@ export function App() {
 
           {section === 'overview' ? <DashboardPage stats={stats.data} go={go} /> : null}
           {section === 'reports' ? <ReportsPage onChanged={stats.reload} /> : null}
-          {section === 'listings' ? <ListingsPage seed={seedFor('listings')} /> : null}
-          {section === 'books' ? <BooksPage owner={booksOwner} onClearOwner={() => setBooksOwner(null)} seed={seedFor('books')} /> : null}
+          {section === 'listings' ? <ListingsPage seed={seedFor('listings')} total={stats.data?.total_listings ?? null} /> : null}
+          {section === 'books' ? <BooksPage owner={booksOwner} onClearOwner={() => setBooksOwner(null)} seed={seedFor('books')} total={stats.data?.total_books ?? null} /> : null}
           {section === 'users' ? (
             <UsersPage
               currentUserId={auth.userId}
               seed={seedFor('users')}
+              total={stats.data?.total_users ?? null}
               onViewBooks={(user) => {
                 setBooksOwner({ id: user.user_id, name: user.display_name || user.email });
                 go('books');

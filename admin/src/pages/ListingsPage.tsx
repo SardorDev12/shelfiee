@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { Chip, ConfirmDialog, Cover, Dropdown, Empty, Skeleton, useToast } from '../components/ui';
 import { adminApi, type AdminListing, type ListingFilter, type ListingSort } from '../lib/adminApi';
-import { errorMessage, money } from '../lib/format';
+import { countLine, errorMessage, money } from '../lib/format';
 import { useAsync, useDebounced } from '../lib/useAsync';
 
 const FILTERS: { value: ListingFilter; label: string }[] = [
@@ -23,7 +23,7 @@ const SORTS: { value: ListingSort; label: string }[] = [
 
 const PAGE = 50;
 
-export function ListingsPage({ seed }: { seed: { query: string; n: number } | null }) {
+export function ListingsPage({ seed, total }: { seed: { query: string; n: number } | null; total: number | null }) {
   const toast = useToast();
   const [search, setSearch] = useState(seed?.query ?? '');
   const [filter, setFilter] = useState<ListingFilter>('all');
@@ -57,7 +57,10 @@ export function ListingsPage({ seed }: { seed: { query: string; n: number } | nu
 
   return (
     <>
-      <p className="sub">Everything people have put up for exchange or sale.</p>
+      <p className="sub">
+        Everything people have put up for exchange or sale.{' '}
+        <b>{countLine('listings', total, rows ? rows.length : null, Boolean(rows && rows.length >= limit))}</b>
+      </p>
       <div className="toolbar">
         <input className="in" placeholder="Search by title or seller" aria-label="Search listings" value={search} onChange={(e) => setSearch(e.target.value)} />
         {FILTERS.map((item) => (

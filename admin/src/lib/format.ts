@@ -37,3 +37,11 @@ export function humanize(value: string): string {
   const text = value.replace(/[_-]+/g, ' ').trim();
   return text ? text[0].toUpperCase() + text.slice(1) : text;
 }
+
+/** "1,284 users in total · showing 50+" for the line under a list's title. */
+export function countLine(noun: string, total: number | null, shown: number | null, more: boolean): string {
+  const parts: string[] = [];
+  if (total != null) parts.push(`${total.toLocaleString()} ${noun} in total`);
+  if (shown != null) parts.push(`showing ${shown.toLocaleString()}${more ? '+' : ''}`);
+  return parts.join(' · ');
+}

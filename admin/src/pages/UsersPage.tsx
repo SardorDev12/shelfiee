@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { PasswordInput } from '../components/PasswordInput';
 import { Avatar, Chip, ConfirmDialog, Drawer, Dropdown, Empty, Modal, Skeleton, useToast } from '../components/ui';
 import { adminApi, type AdminUser, type UserFilter, type UserSort } from '../lib/adminApi';
-import { errorMessage } from '../lib/format';
+import { countLine, errorMessage } from '../lib/format';
 import { useAsync, useDebounced } from '../lib/useAsync';
 
 const FILTERS: { value: UserFilter; label: string }[] = [
@@ -33,10 +33,12 @@ export function UsersPage({
   currentUserId,
   onViewBooks,
   seed,
+  total,
 }: {
   currentUserId: string;
   onViewBooks: (user: AdminUser) => void;
   seed: { query: string; n: number } | null;
+  total: number | null;
 }) {
   const toast = useToast();
   const [search, setSearch] = useState(seed?.query ?? '');
@@ -134,7 +136,10 @@ export function UsersPage({
 
   return (
     <>
-      <p className="sub">Find a person, see their activity, act on the account.</p>
+      <p className="sub">
+        Find a person, see their activity, act on the account.{' '}
+        <b>{countLine('users', total, rows ? rows.length : null, Boolean(rows && rows.length >= limit))}</b>
+      </p>
       <div className={`bulk${picked.size ? ' on' : ''}`}>
         <b>{picked.size} selected</b>
         <span style={{ flex: 1 }} />

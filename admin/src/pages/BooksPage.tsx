@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { Chip, ConfirmDialog, Cover, Drawer, Dropdown, Empty, Skeleton, useToast } from '../components/ui';
 import { adminApi, type AdminBook, type BookFilter, type BookSort, type BookUpdate } from '../lib/adminApi';
-import { errorMessage } from '../lib/format';
+import { countLine, errorMessage } from '../lib/format';
 import { useAsync, useDebounced } from '../lib/useAsync';
 
 const FILTERS: { value: BookFilter; label: string }[] = [
@@ -28,10 +28,12 @@ export function BooksPage({
   owner,
   onClearOwner,
   seed,
+  total,
 }: {
   owner: BookOwner | null;
   onClearOwner: () => void;
   seed: { query: string; n: number } | null;
+  total: number | null;
 }) {
   const toast = useToast();
   const [search, setSearch] = useState(seed?.query ?? '');
@@ -82,7 +84,10 @@ export function BooksPage({
 
   return (
     <>
-      <p className="sub">Every copy of every book. Fix data here; edits open beside the list so you keep your place.</p>
+      <p className="sub">
+        Every copy of every book. Fix data here; edits open beside the list so you keep your place.{' '}
+        <b>{countLine('books', owner ? null : total, rows ? rows.length : null, Boolean(rows && rows.length >= limit))}</b>
+      </p>
       <div className="toolbar">
         <input className="in" placeholder="Search title, author or owner" aria-label="Search books" value={search} onChange={(e) => setSearch(e.target.value)} />
         {FILTERS.map((item) => (
