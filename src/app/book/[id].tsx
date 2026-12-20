@@ -6,7 +6,9 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { BookCover } from '@/components/BookCover';
 import { CategoryPicker } from '@/components/CategoryPicker';
 import { ListingSheet } from '@/components/ListingSheet';
+import { FinishDateSheet } from '@/components/FinishDateSheet';
 import { ProgressSheet } from '@/components/ProgressSheet';
+import { planYearChoices } from '@/lib/plannedYear';
 import {
   AuthorsField,
   BackHeader,
@@ -70,6 +72,8 @@ export default function BookDetailScreen() {
 
   const [reviewOpen, setReviewOpen] = useState(false);
   const [progressOpen, setProgressOpen] = useState(false);
+  const [finishOpen, setFinishOpen] = useState(false);
+  const [finishChanging, setFinishChanging] = useState(false);
   const [listingOpen, setListingOpen] = useState(false);
 
   // Free-text "where is this book" note — same reasoning as districtName in
@@ -211,6 +215,17 @@ export default function BookDetailScreen() {
     updateProgress.mutate({ userBookId: entry!.id, patch: changes }, { onSuccess });
   }
 
+  /** Saves the day the book was finished (today, yesterday or any earlier day). */
+  function saveFinishDate(date: string) {
+    const wasFinished = entry!.reading_status === 'finished';
+    // A book cannot start after it ended.
+    const startFix = entry!.date_started && entry!.date_started > date ? { date_started: date } : {};
+    patchProgress({ reading_status: 'finished', date_finished: date, ...startFix }, () => {
+      setFinishOpen(false);
+      if (!wasFinished) celebrateFinish({ id: entry!.id, title: entry!.title, authors: entry!.authors });
+    });
+  }
+
   function changeStatus(status: ReadingStatus) {
     // Leaving "finished" would strand a rating and review on a book the user is
     // no longer marking as read, and the DB constraint rejects that pairing, so
@@ -220,11 +235,10 @@ export default function BookDetailScreen() {
       return;
     }
 
-    if (status === 'finished' && !entry!.date_finished) {
-      patchProgress(
-        { reading_status: status, date_finished: new Date().toISOString().slice(0, 10) },
-        () => celebrateFinish({ id: entry!.id, title: entry!.title, authors: entry!.authors })
-      );
+    // Finishing asks for the day first (today is already chosen, so one tap keeps the old behaviour).
+    if (status === 'finished' && (entry!.reading_status !== 'finished' || !entry!.date_finished)) {
+      setFinishChanging(false);
+      setFinishOpen(true);
       return;
     }
 
@@ -362,9 +376,41 @@ export default function BookDetailScreen() {
             })}
           </View>
           {entry.date_finished ? (
-            <Text variant="caption" color="textSubtle">
-              {t('book.finishedOn', { date: formatDate(entry.date_finished, locale) })}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+              <Text variant="caption" color="textSubtle">
+                {t('book.finishedOn', { date: formatDate(entry.date_finished, locale) })}
+              </Text>
+              <Pressable
+                onPress={() => {
+                  setFinishChanging(true);
+                  setFinishOpen(true);
+                }}
+                accessibilityRole="button"
+                hitSlop={8}
+              >
+                <Text variant="caption" style={{ color: theme.colors.primary, fontWeight: '700' }}>
+                  {t('finish.change')}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {entry.reading_status === 'want_to_read' ? (
+            <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.xs }}>
+              <Text variant="label" color="textMuted">
+                {t('plan.title')}
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+                {planYearChoices(entry.planned_year).map((year) => (
+                  <Chip
+                    key={year}
+                    label={String(year)}
+                    selected={entry.planned_year === year}
+                    onPress={() => patchProgress({ planned_year: entry.planned_year === year ? null : year })}
+                  />
+                ))}
+                <Chip label={t('plan.someday')} selected={!entry.planned_year} onPress={() => patchProgress({ planned_year: null })} />
+              </View>
+            </View>
           ) : null}
         </View>
     </>
@@ -600,6 +646,15 @@ export default function BookDetailScreen() {
             date_finished: entry.date_finished ?? new Date().toISOString().slice(0, 10),
           })
         }
+      />
+
+      <FinishDateSheet
+        visible={finishOpen}
+        initial={finishChanging ? entry.date_finished : null}
+        changing={finishChanging}
+        busy={updateProgress.isPending}
+        onClose={() => setFinishOpen(false)}
+        onSave={saveFinishDate}
       />
 
       <ProgressSheet visible={progressOpen} onClose={() => setProgressOpen(false)} entry={entry} />

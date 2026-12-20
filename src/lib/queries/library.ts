@@ -4,6 +4,7 @@ import type { BookCandidate } from '@/lib/books/metadata';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { foldForSearch } from '@/lib/format';
 import { storagePathFromPublicUrl } from '@/lib/images';
+import { matchesPlannedYear, type PlannedYearFilter } from '@/lib/plannedYear';
 import { supabase } from '@/lib/supabase';
 import type { LibraryEntry, ReadingProgress, ReadingStatus, UserBook } from '@/types/database';
 
@@ -258,7 +259,7 @@ export type UpdateReadingProgressInput = {
   patch: Partial<
     Pick<
       ReadingProgress,
-      'reading_status' | 'date_started' | 'date_finished' | 'current_page' | 'progress_percent' | 'rating' | 'review' | 'notes'
+      'reading_status' | 'date_started' | 'date_finished' | 'current_page' | 'progress_percent' | 'rating' | 'review' | 'notes' | 'planned_year'
     >
   >;
 };
@@ -564,7 +565,7 @@ export function useBulkShareWithHousehold() {
  */
 export function selectLibrary(
   entries: LibraryEntry[],
-  { filter, sort, search }: { filter: LibraryFilter; sort: LibrarySort; search: string }
+  { filter, sort, search, plannedYear = 'all' }: { filter: LibraryFilter; sort: LibrarySort; search: string; plannedYear?: PlannedYearFilter }
 ): LibraryEntry[] {
   const term = foldForSearch(search.trim());
 
@@ -574,6 +575,7 @@ export function selectLibrary(
       case 'reading':
       case 'finished':
         if (entry.reading_status !== filter) return false;
+        if (filter === 'want_to_read' && !matchesPlannedYear(entry, plannedYear)) return false;
         break;
       case 'exchange':
         if (entry.availability_type !== 'exchange' && entry.availability_type !== 'exchange_or_sale')

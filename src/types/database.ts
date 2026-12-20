@@ -125,6 +125,8 @@ export type ReadingProgress = {
   rating: number | null;
   review: string | null;
   notes: string | null;
+  /** The year a want-to-read book is planned for; null is "someday". */
+  planned_year?: number | null;
   updated_at: string;
 };
 
@@ -139,6 +141,8 @@ export type LibraryEntry = {
   notes: string | null;
   date_added: string;
   date_finished: string | null;
+  /** The year a want-to-read book is planned for; null is "someday" (needs 0051_planned_year.sql). */
+  planned_year?: number | null;
   availability_type: AvailabilityType;
   listed_at: string | null;
   exchange_preferences: string | null;

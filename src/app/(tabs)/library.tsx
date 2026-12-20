@@ -12,6 +12,7 @@ import { BookGridCard } from '@/components/BookGridCard';
 import { GALLERY_TILE_WIDTH, GALLERY_TILE_WIDTH_WIDE } from '@/components/BookCover';
 import { BookTableHeader, BookTableRow } from '@/components/BookTableRow';
 import { useStatusDot } from '@/components/ui/Chip';
+import { plannedYearsOf, type PlannedYearFilter } from '@/lib/plannedYear';
 import { Chip, Divider, EmptyState, ListRow, ScreenSkeleton, Sheet, Text, TextField } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { confirmDialog } from '@/features/dialog/dialog';
@@ -245,9 +246,17 @@ export default function LibraryScreen() {
 
   const listRef = useRef<FlatList<LibraryEntry>>(null);
 
+  // "Want to read" can be narrowed to the year a book is planned for.
+  const [plannedYear, setPlannedYear] = useState<PlannedYearFilter>('all');
+  const wanted = useMemo(() => (data ?? []).filter((entry) => entry.reading_status === 'want_to_read'), [data]);
+  const planned = useMemo(() => plannedYearsOf(wanted), [wanted]);
+  // The year row only exists once at least one unread book has a year.
+  const showYears = filter === 'want_to_read' && planned.years.length > 0;
+  const activeYear: PlannedYearFilter = showYears && (plannedYear === 'none' ? planned.hasNone : plannedYear === 'all' || planned.years.includes(plannedYear)) ? plannedYear : 'all';
+
   const entries = useMemo(
-    () => selectLibrary(data ?? [], { filter, sort, search }),
-    [data, filter, sort, search]
+    () => selectLibrary(data ?? [], { filter, sort, search, plannedYear: showYears ? activeYear : 'all' }),
+    [data, filter, sort, search, showYears, activeYear]
   );
 
   // How many books each filter chip would show (ignoring the search box).
@@ -526,6 +535,18 @@ export default function LibraryScreen() {
           )}
         />
       </View>
+
+      {showYears ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm, paddingLeft: horizontalPadding, paddingRight: horizontalPadding, paddingBottom: theme.spacing.md }}>
+          <Chip label={t('plan.filterAll')} count={wanted.length} selected={activeYear === 'all'} onPress={() => setPlannedYear('all')} />
+          {planned.years.map((year) => (
+            <Chip key={year} label={String(year)} count={wanted.filter((entry) => entry.planned_year === year).length} selected={activeYear === year} onPress={() => setPlannedYear(year)} />
+          ))}
+          {planned.hasNone ? (
+            <Chip label={t('plan.someday')} count={wanted.filter((entry) => !entry.planned_year).length} selected={activeYear === 'none'} onPress={() => setPlannedYear('none')} />
+          ) : null}
+        </View>
+      ) : null}
 
       <View
         style={styles.fill}

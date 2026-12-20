@@ -175,3 +175,8 @@ export function readingPercent(entry: { page_count: number | null; current_page:
 export function formatHours(minutes: number): string {
   return (Math.max(0, minutes) / 60).toFixed(1);
 }
+
+/** Two-letter weekday ("Du", "Mo", "Пн") for a calendar header. */
+export function formatWeekdayShort(value: Date, locale: Locale): string {
+  return format(value, 'EEEEEE', { locale: dateLocales[locale] });
+}
