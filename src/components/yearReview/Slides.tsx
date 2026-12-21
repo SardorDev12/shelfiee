@@ -6,6 +6,7 @@ import { Avatar, Text } from '@/components/ui';
 import { Image } from 'expo-image';
 import { formatMonthName, formatMonthShort } from '@/lib/format';
 import type { useI18n } from '@/lib/i18n';
+import { nameLines, nameSize } from '@/lib/nameLines';
 import type { YearBook, YearReview, PersonaKey } from '@/lib/yearInReview';
 
 import { clamp, countTo, easeOut, grow, popIn, spaced } from './anim';
@@ -57,6 +58,7 @@ function Txt({
   spacing,
   align = 'center',
   lineHeight,
+  numberOfLines,
 }: {
   children: ReactNode;
   size: number;
@@ -68,9 +70,11 @@ function Txt({
   spacing?: number;
   align?: 'center' | 'left';
   lineHeight?: number;
+  numberOfLines?: number;
 }) {
   return (
     <Text
+      numberOfLines={numberOfLines}
       style={{
         color,
         fontSize: size * s,
@@ -384,9 +388,14 @@ const author: SlideDef = {
         <View style={{ marginVertical: 14 * s }}>
           <Covers list={a.list.slice(0, 3)} ctx={ctx} width={92} delay={0.7} gap={10} />
         </View>
-        <Txt s={s} size={a.name.length > 18 ? 34 : 44} opacity={grow(t, 1.6)} shift={(1 - grow(t, 1.6)) * 24} lineHeight={a.name.length > 18 ? 38 : 48}>
-          {a.name}
-        </Txt>
+        {/* Each line of the name is its own one-line text, so the room it takes never depends on the font. */}
+        <View style={{ alignItems: 'center', alignSelf: 'stretch' }}>
+          {nameLines(a.name).map((line, i, lines) => (
+            <Txt key={i} s={s} size={nameSize(lines)} opacity={grow(t, 1.6)} shift={(1 - grow(t, 1.6)) * 24} lineHeight={nameSize(lines) * 1.12} numberOfLines={1}>
+              {line}
+            </Txt>
+          ))}
+        </View>
         <Pill ctx={ctx} delay={2.2} bg="#FFC857" color={INK}>
           {ctx.tr('yir.author.count', { count: a.books })}
         </Pill>
