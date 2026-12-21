@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { Keyboard, Platform } from 'react-native';
+
+import { overlapOf } from './keyboardOverlap';
 
 /**
  * Tracks the on-screen keyboard's height so it can be added as extra bottom
@@ -53,4 +55,49 @@ export function useKeyboardHeight(): number {
   }, []);
 
   return height;
+}
+
+/**
+ * How much of *this box* the keyboard covers, for lifting its footer.
+ *
+ * useKeyboardHeight() is a property of the window, and on the web it can be wrong for a box that is
+ * not as tall as the window: when the browser already shrinks the layout for the keyboard (an iPhone
+ * home-screen app), or has the box end above the screen's bottom (a sheet), lifting by the whole
+ * keyboard height lifts too much and leaves a gap with the content squeezed above it. On the web the
+ * overlap is measured from the box itself against the visible viewport, so a box the keyboard does
+ * not reach is not lifted at all. Elsewhere it is the same as useKeyboardHeight().
+ */
+export function useKeyboardOverlap(box: RefObject<unknown>): number {
+  const windowHeight = useKeyboardHeight();
+  const [overlap, setOverlap] = useState(0);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.visualViewport) return undefined;
+    const viewport = window.visualViewport;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const node = box.current as { getBoundingClientRect?: () => DOMRect } | null;
+        const rect = node?.getBoundingClientRect?.();
+        setOverlap(rect ? overlapOf(rect.bottom, viewport.offsetTop, viewport.height) : 0);
+      });
+    };
+    measure();
+    viewport.addEventListener('resize', measure);
+    viewport.addEventListener('scroll', measure);
+    window.addEventListener('resize', measure);
+    window.addEventListener('focusin', measure);
+    window.addEventListener('focusout', measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport.removeEventListener('resize', measure);
+      viewport.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('focusin', measure);
+      window.removeEventListener('focusout', measure);
+    };
+  }, [box]);
+
+  return Platform.OS === 'web' ? overlap : windowHeight;
 }

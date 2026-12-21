@@ -3,7 +3,7 @@ import { Platform, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScrollRefContext } from '@/lib/scrollRefContext';
-import { useKeyboardHeight } from '@/lib/useKeyboardHeight';
+import { useKeyboardOverlap } from '@/lib/useKeyboardHeight';
 import { scrollTopReporter } from '@/features/refresh/appRefresh';
 import { useLayout, useTheme, type ContentSize } from '@/theme';
 
@@ -78,7 +78,8 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const bottomInset =
     Platform.OS === 'android' ? Math.max(insets.bottom, MIN_ANDROID_BOTTOM_INSET) : insets.bottom;
-  const keyboardHeight = useKeyboardHeight();
+  const rootRef = useRef<View>(null);
+  const keyboardHeight = useKeyboardOverlap(rootRef);
   const ownScrollRef = useRef<ScrollView>(null);
   const resolvedScrollRef = scrollRef ?? ownScrollRef;
 
@@ -87,7 +88,7 @@ export function Screen({
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }, style]}>
+    <View ref={rootRef} style={[styles.root, { backgroundColor: theme.colors.background }, style]}>
       {scroll ? (
         <ScrollRefContext.Provider value={resolvedScrollRef}>
         <ScrollView
@@ -131,7 +132,8 @@ export function Screen({
               borderTopColor: theme.colors.border,
               paddingHorizontal: pagePadding,
               paddingTop: theme.spacing.md,
-              paddingBottom: theme.spacing.md + bottomInset,
+              // With the keyboard up on the web the home-indicator strip is not under the footer any more.
+              paddingBottom: theme.spacing.md + (Platform.OS === 'web' && keyboardHeight > 0 ? 0 : bottomInset),
             },
             // The footer sits below the ScrollView in normal flex flow, at
             // the true bottom of the (keyboard-unaware, edge-to-edge) screen
