@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { Keyboard, UIManager, type NativeSyntheticEvent, type ScrollView, type TargetedEvent } from 'react-native';
+import { Keyboard, Platform, UIManager, type NativeSyntheticEvent, type ScrollView, type TargetedEvent } from 'react-native';
 
 // Breathing room between a scrolled-to field and the top edge of the
 // keyboard — flush against it reads as cramped.
@@ -41,6 +41,9 @@ type MeasurableScrollView = ScrollView & {
 // most. This delay just gives that sibling update one turn to land first.
 const PADDING_SETTLE_DELAY = 50;
 
+// How long an iPhone's keyboard takes to finish sliding up before the field is scrolled into view.
+const WEB_KEYBOARD_DELAY = 350;
+
 export function scrollFieldAboveKeyboard(
   scrollRef: RefObject<ScrollView | null>,
   // TextInputProps.onFocus is typed against the looser TargetedEvent, not
@@ -48,6 +51,15 @@ export function scrollFieldAboveKeyboard(
   event: NativeSyntheticEvent<TargetedEvent>
 ): void {
   const fieldHandle = event.nativeEvent.target;
+
+  // On the web (an iPhone's browser or home-screen app) the keyboard events below never fire, so a field
+  // low on the form stayed hidden behind the footer. Once the keyboard has had time to slide up, the
+  // browser itself scrolls the field into the middle of the visible part of the form.
+  if (Platform.OS === 'web') {
+    const field = fieldHandle as unknown as { scrollIntoView?: (options: { block: 'center'; behavior: 'smooth' }) => void } | null;
+    setTimeout(() => field?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }), WEB_KEYBOARD_DELAY);
+    return;
+  }
 
   const subscription = Keyboard.addListener('keyboardDidShow', (keyboardEvent) => {
     subscription.remove();
