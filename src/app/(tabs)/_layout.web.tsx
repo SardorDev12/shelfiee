@@ -5,7 +5,6 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import appIconAsset from '@/assets/images/brand-mark.png';
-import { AddBookDialog } from '@/components/AddBookDialog';
 import { MobileTabBar, TAB_ICONS } from '@/components/MobileTabBar';
 import { Text } from '@/components/ui';
 import { openAddBook } from '@/features/add/addFlow';
@@ -82,14 +81,12 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: t('reading.tabLabel') }} />
       <Tabs.Screen name="library" options={{ title: t('tabs.library') }} />
-      {/* Not a tab any more: adding a book is a dialog (features/add/addFlow.ts). */}
+      {/* Not a tab any more: adding a book is a page of its own (add/index). */}
       <Tabs.Screen name="discover" options={{ title: t('tabs.discover') }} />
       <Tabs.Screen name="profile" options={{ title: t('tabs.profile') }} />
       {/* A page of the Library section: no tab of its own, but the bar and sidebar stay. */}
       <Tabs.Screen name="wishlist" options={{ title: t('wishlist.title'), href: null }} />
     </Tabs>
-    {/* The add-a-book dialog opened by the sidebar's button — see features/add/addFlow.ts. */}
-    <AddBookDialog />
     </>
   );
 }

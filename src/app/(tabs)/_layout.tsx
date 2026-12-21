@@ -4,7 +4,6 @@ import PagerView from 'react-native-pager-view';
 import { BackHandler, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AddBookDialog } from '@/components/AddBookDialog';
 import { AppRefresh } from '@/components/AppRefresh';
 import { FinishCelebration } from '@/components/FinishCelebration';
 import { MobileTabBar, TAB_ICONS, type TabBarItem } from '@/components/MobileTabBar';
@@ -141,7 +140,6 @@ export default function TabsLayout() {
       <MobileTabBar bottomInset={insets.bottom} items={barItems} />
 
       {/* Adding a book: a sheet over the current tab, opened by the round "+". */}
-      <AddBookDialog />
     </View>
   );
 }
