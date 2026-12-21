@@ -37,3 +37,11 @@ export function plannedForYear<T extends { planned_year?: number | null; reading
     .filter((entry) => entry.planned_year === year && entry.reading_status !== 'finished')
     .sort((a, b) => a.date_added.localeCompare(b.date_added));
 }
+
+/** The year typed in a text box (four digits, 2000 to 2100), or null for "someday" when it is empty or not a year. */
+export function parsePlannedYear(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d{4}$/.test(trimmed)) return null;
+  const year = Number(trimmed);
+  return year >= 2000 && year <= 2100 ? year : null;
+}

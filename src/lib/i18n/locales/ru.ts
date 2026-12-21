@@ -599,6 +599,7 @@ export const ru: LocaleCatalogue = {
   'lobby.cancelConfirm': 'Приглашение будет отменено, сеанс не начнётся.',
   'lobby.friend': 'Ваш друг',
   'plan.title': "Планирую прочитать в",
+  'plan.placeholder': "например, 2027",
   'plan.someday': "Когда-нибудь",
   'plan.none': "Год не выбран.",
   'plan.set': "Вы планируете прочитать её в {{year}} году.",

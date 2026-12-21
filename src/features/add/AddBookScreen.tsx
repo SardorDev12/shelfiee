@@ -6,28 +6,28 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { BookCover } from '@/components/BookCover';
 import { CategoryPicker } from '@/components/CategoryPicker';
 import { FinishDateSheet } from '@/components/FinishDateSheet';
-import { AuthorsField, BackHeader, Button, Chip, Screen, Text, TextField, Toggle } from '@/components/ui';
+import { AuthorsField, BackHeader, Button, Screen, Text, TextField, Toggle } from '@/components/ui';
 import { takePendingAddParams, type AddParams } from '@/features/add/addFlow';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { celebrateFinish } from '@/features/reading/celebration';
 import { goToTab } from '@/features/tabs/activeTab';
 import { emptyCandidate } from '@/lib/books/metadata';
 import { describeError } from '@/lib/errors';
-import { addDays, dateKey } from '@/lib/finishDate';
+import { dateKey } from '@/lib/finishDate';
 import { formatDate, parseAuthors } from '@/lib/format';
 import { similarBook } from '@/lib/addBookHelpers';
 import { useI18n } from '@/lib/i18n';
 import { pickAndUploadBookCover, uploadDroppedBookCover } from '@/lib/images';
-import { planYearChoices } from '@/lib/plannedYear';
+import { parsePlannedYear } from '@/lib/plannedYear';
 import { useSetBookCategories } from '@/lib/queries/categories';
 import { useHousehold } from '@/lib/queries/household';
 import { useAddBook, useLibrary, useUpdateReadingProgress } from '@/lib/queries/library';
-import { findWishlistMatch, isSameWishlistBook, useAddWishlistItem, useDeleteWishlistItem, useWishlist } from '@/lib/queries/wishlist';
+import { findWishlistMatch, isSameWishlistBook, useDeleteWishlistItem, useWishlist } from '@/lib/queries/wishlist';
 import { useImageDropZone } from '@/lib/useImageDropZone';
 import { useTheme } from '@/theme';
 import { READING_STATUSES, type ReadingStatus } from '@/types/database';
 
-type Added = { kind: 'library' | 'wishlist'; title: string; status: ReadingStatus; userBookId: string | null };
+type Added = { title: string; status: ReadingStatus; userBookId: string };
 
 /**
  * Adding a book: one page (not a pop-up, not two steps). Title and author first with a small cover tile, then the
@@ -46,7 +46,6 @@ export function AddBookScreen() {
   const updateProgress = useUpdateReadingProgress();
   const setCategories = useSetBookCategories();
   const deleteWishlistItem = useDeleteWishlistItem();
-  const addToWishlist = useAddWishlistItem();
 
   // What the opener passed ("not found, add it", "bought it" on the wishlist), read once.
   const [start] = useState<AddParams>(() => takePendingAddParams());
@@ -60,11 +59,10 @@ export function AddBookScreen() {
   const [coverUploading, setCoverUploading] = useState(false);
   const [coverError, setCoverError] = useState<string | null>(null);
   const [status, setStatus] = useState<ReadingStatus>('want_to_read');
-  const [planned, setPlanned] = useState<number | null>(null);
+  const [plannedText, setPlannedText] = useState('');
   const [currentPage, setCurrentPage] = useState('');
   const [finishDate, setFinishDate] = useState(() => dateKey(new Date()));
   const [dateOpen, setDateOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [shelfNote, setShelfNote] = useState('');
   const [shareBook, setShareBook] = useState(true);
@@ -72,8 +70,6 @@ export function AddBookScreen() {
   const [added, setAdded] = useState<Added | null>(null);
 
   const today = dateKey(new Date());
-  const yesterday = addDays(today, -1);
-  const years = useMemo(() => planYearChoices(planned), [planned]);
   const similar = useMemo(() => similarBook(library, title), [library, title]);
   const onWishlist = useMemo(() => findWishlistMatch(wishlist, title.trim(), parseAuthors(authors)), [wishlist, title, authors]);
 
@@ -86,10 +82,9 @@ export function AddBookScreen() {
     setCoverUrl(null);
     setCoverError(null);
     setStatus('want_to_read');
-    setPlanned(null);
+    setPlannedText('');
     setCurrentPage('');
     setFinishDate(dateKey(new Date()));
-    setMoreOpen(false);
     setCategoryIds([]);
     setShelfNote('');
     setError(null);
@@ -157,6 +152,7 @@ export function AddBookScreen() {
 
       // What the chosen status asks for. These are extras: a failure must not lose the book just added.
       const patch: Parameters<typeof updateProgress.mutateAsync>[0]['patch'] = {};
+      const planned = parsePlannedYear(plannedText);
       if (status === 'want_to_read' && planned) patch.planned_year = planned;
       if (status === 'reading') {
         patch.date_started = today;
@@ -190,28 +186,14 @@ export function AddBookScreen() {
       }
 
       if (status === 'finished') celebrateFinish({ id: userBookId, title: book.title, authors: book.authors });
-      setAdded({ kind: 'library', title: book.title, status, userBookId });
-    } catch (cause) {
-      setError(describeError(cause, t));
-    }
-  }
-
-  async function saveToWishlist() {
-    if (!title.trim()) {
-      setTitleError(t('manual.titleRequired'));
-      return;
-    }
-    setError(null);
-    try {
-      await addToWishlist.mutateAsync({ title: title.trim(), authors: parseAuthors(authors) });
-      setAdded({ kind: 'wishlist', title: title.trim(), status: 'want_to_read', userBookId: null });
+      setAdded({ title: book.title, status, userBookId });
     } catch (cause) {
       setError(describeError(cause, t));
     }
   }
 
   function done() {
-    if (added?.kind === 'library') goToTab('library');
+    if (added) goToTab('library');
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)');
   }
@@ -238,16 +220,14 @@ export function AddBookScreen() {
               <Ionicons name="checkmark" size={34} color={theme.colors.textInverted} />
             </View>
             <Text variant="title" style={{ textAlign: 'center' }}>
-              {added.kind === 'library' ? t('add.added') : t('add.addedWishlist')}
+              {t('add.added')}
             </Text>
             <Text variant="body" color="textMuted" style={{ textAlign: 'center' }}>
-              {added.kind === 'library' ? `${added.title} · ${t(`status.${added.status}`)}` : added.title}
+              {`${added.title} · ${t(`status.${added.status}`)}`}
             </Text>
             <View style={{ gap: theme.spacing.sm, width: '100%', marginTop: theme.spacing.md }}>
               <Button title={t('add.another')} block onPress={reset} />
-              {added.userBookId ? (
-                <Button title={t('add.openBook')} variant="ghost" block onPress={() => router.replace(`/book/${added.userBookId}`)} />
-              ) : null}
+              <Button title={t('add.openBook')} variant="ghost" block onPress={() => router.replace(`/book/${added.userBookId}`)} />
               <Button title={t('add.done')} variant="ghost" block onPress={done} />
             </View>
           </View>
@@ -256,20 +236,13 @@ export function AddBookScreen() {
     );
   }
 
-  const busy = addBook.isPending || addToWishlist.isPending;
-
   return (
     <View style={styles.fill}>
       <BackHeader size="form" label={t('tabs.add')} />
       <Screen
         size="form"
         scroll
-        footer={
-          <View style={{ gap: theme.spacing.xs }}>
-            <Button title={t('add.addToLibrary')} fullWidth loading={addBook.isPending} disabled={busy} onPress={save} />
-            <Button title={t('add.wishlistInstead')} variant="ghost" fullWidth loading={addToWishlist.isPending} disabled={busy} onPress={saveToWishlist} />
-          </View>
-        }
+        footer={<Button title={t('add.addToLibrary')} fullWidth loading={addBook.isPending} onPress={save} />}
       >
         <View key={round} style={[styles.page, { gap: theme.spacing.lg, paddingTop: theme.spacing.md }]}>
           <Text variant="display">{t('add.title')}</Text>
@@ -364,60 +337,44 @@ export function AddBookScreen() {
               })}
             </View>
 
-            {status === 'want_to_read' ? (
-              <View style={[styles.context, { borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.lg, gap: theme.spacing.sm }]}>
-                <Text variant="label" color="textMuted">
-                  {t('plan.title')}
-                </Text>
-                <View style={styles.chips}>
-                  {years.map((year) => (
-                    <Chip key={year} label={String(year)} selected={planned === year} onPress={() => setPlanned(planned === year ? null : year)} />
-                  ))}
-                  <Chip label={t('plan.someday')} selected={planned === null} onPress={() => setPlanned(null)} />
-                </View>
-              </View>
-            ) : null}
-
-            {status === 'reading' ? (
-              <View style={[styles.context, { borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.lg }]}>
-                <TextField label={t('add.currentPage')} value={currentPage} onChangeText={(value) => setCurrentPage(value.replace(/[^0-9]/g, ''))} keyboardType="number-pad" inputMode="numeric" maxLength={5} />
-              </View>
-            ) : null}
-
-            {status === 'finished' ? (
-              <View style={[styles.context, { borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.lg, gap: theme.spacing.sm }]}>
-                <Text variant="label" color="textMuted">
-                  {t('finish.title')}
-                </Text>
-                <View style={styles.chips}>
-                  <Chip label={t('finish.today')} selected={finishDate === today} onPress={() => setFinishDate(today)} />
-                  <Chip label={t('finish.yesterday')} selected={finishDate === yesterday} onPress={() => setFinishDate(yesterday)} />
-                  <Chip
-                    label={finishDate !== today && finishDate !== yesterday ? formatDate(finishDate, locale) : t('finish.pick')}
-                    selected={finishDate !== today && finishDate !== yesterday}
-                    onPress={() => setDateOpen(true)}
-                  />
-                </View>
-              </View>
-            ) : null}
           </View>
 
-          <TextField label={t('add.pagesOptional')} value={pages} onChangeText={setPages} keyboardType="number-pad" inputMode="numeric" maxLength={5} />
-
-          <Pressable onPress={() => setMoreOpen((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: moreOpen }} hitSlop={8} style={styles.moreToggle}>
-            <Ionicons name={moreOpen ? 'chevron-down' : 'chevron-forward'} size={16} color={theme.colors.primary} />
-            <Text variant="label" color="primary">
-              {t('add.moreDetails')}
-            </Text>
-          </Pressable>
-
-          {moreOpen ? (
-            <View style={{ gap: theme.spacing.lg }}>
-              <CategoryPicker label={t('book.categories')} selected={categoryIds} onChange={setCategoryIds} />
-              <TextField label={t('book.location')} placeholder={t('book.locationPlaceholder')} value={shelfNote} onChangeText={setShelfNote} maxLength={200} />
-              {household ? <Toggle label={t('household.share')} hint={household.household.name} value={shareBook} onChange={setShareBook} /> : null}
+          {/* What the chosen status asks for, and the page count, side by side. */}
+          <View style={[styles.pairRow, { gap: theme.spacing.md }]}>
+            <View style={[styles.pairCard, { borderColor: theme.colors.border, borderRadius: theme.radius.lg }]}>
+              {status === 'want_to_read' ? (
+                <TextField label={t('plan.title')} placeholder={t('plan.placeholder')} value={plannedText} onChangeText={(value) => setPlannedText(value.replace(/[^0-9]/g, '').slice(0, 4))} keyboardType="number-pad" inputMode="numeric" maxLength={4} />
+              ) : null}
+              {status === 'reading' ? (
+                <TextField label={t('add.currentPage')} value={currentPage} onChangeText={(value) => setCurrentPage(value.replace(/[^0-9]/g, ''))} keyboardType="number-pad" inputMode="numeric" maxLength={5} />
+              ) : null}
+              {status === 'finished' ? (
+                <View style={{ gap: 6 }}>
+                  <Text variant="label" color="textMuted">
+                    {t('finish.title')}
+                  </Text>
+                  <Pressable
+                    onPress={() => setDateOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('finish.pick')}
+                    style={({ pressed }) => [styles.dateField, { borderColor: theme.colors.border, borderRadius: theme.radius.md, backgroundColor: theme.colors.surface }, pressed && { opacity: 0.7 }]}
+                  >
+                    <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>
+                      {formatDate(finishDate, locale)}
+                    </Text>
+                    <Ionicons name="create-outline" size={18} color={theme.colors.textMuted} />
+                  </Pressable>
+                </View>
+              ) : null}
             </View>
-          ) : null}
+            <View style={[styles.pairCard, { borderColor: theme.colors.border, borderRadius: theme.radius.lg }]}>
+              <TextField label={t('manual.pages')} placeholder="320" value={pages} onChangeText={setPages} keyboardType="number-pad" inputMode="numeric" maxLength={5} />
+            </View>
+          </View>
+
+          <CategoryPicker label={t('book.categories')} selected={categoryIds} onChange={setCategoryIds} />
+          <TextField label={t('book.location')} placeholder={t('book.locationPlaceholder')} value={shelfNote} onChangeText={setShelfNote} maxLength={200} />
+          {household ? <Toggle label={t('household.share')} hint={household.household.name} value={shareBook} onChange={setShareBook} /> : null}
 
           {error ? (
             <Text variant="caption" color="danger">
@@ -443,9 +400,9 @@ const styles = StyleSheet.create({
   note: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12 },
   statusRow: { flexDirection: 'row', padding: 4, gap: 4 },
   statusButton: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 11 },
-  context: { padding: 12 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  moreToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  pairRow: { flexDirection: 'row', alignItems: 'stretch' },
+  pairCard: { flex: 1, minWidth: 0, borderWidth: 1, padding: 12, justifyContent: 'flex-start' },
+  dateField: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, paddingHorizontal: 12, minHeight: 48 },
   doneBox: { alignItems: 'center', paddingTop: 80, width: '100%' },
   okCircle: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' },
 });

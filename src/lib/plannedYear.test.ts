@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { addDays, clampToToday, monthCells, quickChoice } from './finishDate';
-import { matchesPlannedYear, planYearChoices, plannedForYear, plannedYearsOf } from './plannedYear';
+import { matchesPlannedYear, parsePlannedYear, planYearChoices, plannedForYear, plannedYearsOf } from './plannedYear';
 
 describe('planYearChoices', () => {
   const now = new Date(2026, 11, 20);
@@ -54,5 +54,15 @@ describe('plannedForYear', () => {
   it('keeps unfinished books of that year, oldest added first', () => {
     const list = plannedForYear(books, 2026);
     expect(list.map((b) => b.date_added)).toEqual(['2026-01-10', '2026-03-02']);
+  });
+});
+
+describe('parsePlannedYear', () => {
+  it('accepts a four-digit year in range', () => {
+    expect(parsePlannedYear('2027')).toBe(2027);
+    expect(parsePlannedYear(' 2031 ')).toBe(2031);
+  });
+  it('treats anything else as someday', () => {
+    for (const bad of ['', '27', '202', '20277', 'abcd', '1999', '2101']) expect(parsePlannedYear(bad)).toBeNull();
   });
 });

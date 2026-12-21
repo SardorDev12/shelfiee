@@ -582,6 +582,7 @@ export const en = {
   'lobby.cancelConfirm': 'The invitation is cancelled and the session will not start.',
   'lobby.friend': 'Your friend',
   'plan.title': "Plan to read in",
+  'plan.placeholder': "e.g. 2027",
   'plan.someday': "Someday",
   'plan.none': "No year chosen.",
   'plan.set': "You plan to read it in {{year}}.",

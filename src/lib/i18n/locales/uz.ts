@@ -585,6 +585,7 @@ export const uz: LocaleCatalogue = {
   'lobby.cancelConfirm': "Taklif bekor qilinadi va seans boshlanmaydi.",
   'lobby.friend': "Do‘stingiz",
   'plan.title': "Qachon o‘qimoqchisiz",
+  'plan.placeholder': "masalan, 2027",
   'plan.someday': "Keyinroq",
   'plan.none': "Yil tanlanmagan.",
   'plan.set': "{{year}}-yilda o‘qishni rejalashtirdingiz.",
