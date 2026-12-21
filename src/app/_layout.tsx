@@ -31,6 +31,7 @@ import { WebFocusFix } from '@/components/WebFocusFix';
 import { UpdateAvailableModal } from '@/components/UpdateAvailableModal';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { I18nProvider, useI18n } from '@/lib/i18n';
+import { YearSeenSync } from '@/features/yearReview/YearSeenSync';
 import { captureRef, flushRef } from '@/lib/attribution';
 import { rememberPendingRoute, takePendingRoute } from '@/lib/pendingRoute';
 import { ThemeProvider, useTheme } from '@/theme';
@@ -433,6 +434,7 @@ function RootNavigator() {
       <PresenceBeat />
       <PartnersRealtime />
       <ReadingSync />
+      <YearSeenSync />
       {isAuthFlowRoute ? null : <InstallAppPrompt />}
       <Stack
         screenOptions={{
