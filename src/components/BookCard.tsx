@@ -3,14 +3,13 @@ import { memo, useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/features/auth/AuthProvider';
-import { formatAuthors } from '@/lib/format';
+import { formatAuthors, readingPercent } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/theme';
 import type { LibraryEntry } from '@/types/database';
 
 import { BookCover } from './BookCover';
 import { Chip, Text } from './ui';
-import { STATUS_TONE } from './ui/Chip';
 import type { PressableState } from '@/lib/hover';
 
 /**
@@ -46,6 +45,7 @@ export const BookCard = memo(function BookCard({
   const { user } = useAuth();
 
   const isListed = entry.availability_type !== 'private';
+  const percent = entry.reading_status === 'reading' ? readingPercent(entry) : null;
   const addedByOther = entry.user_id !== user?.id ? entry.added_by_name : null;
   const handlePress = useCallback(() => onPress(entry.id), [onPress, entry.id]);
   const handleLongPress = useCallback(() => onLongPress?.(entry.id), [onLongPress, entry.id]);
@@ -94,7 +94,6 @@ export const BookCard = memo(function BookCard({
         ) : null}
 
         <View style={styles.meta}>
-          <Chip readOnly tone={STATUS_TONE[entry.reading_status]} label={t(`status.${entry.reading_status}`)} />
           {isListed ? (
             <Chip
               readOnly
@@ -108,6 +107,12 @@ export const BookCard = memo(function BookCard({
             <Chip readOnly icon="people-outline" label={t('household.addedBy', { name: addedByOther })} />
           ) : null}
         </View>
+
+        {percent != null ? (
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.colors.surfaceSunken, overflow: 'hidden', marginTop: 4 }}>
+            <View style={{ height: '100%', width: `${percent}%`, backgroundColor: '#E2C37C', borderRadius: 3 }} />
+          </View>
+        ) : null}
 
         {entry.shelf_note ? (
           <View style={styles.location}>

@@ -96,6 +96,7 @@ export const uz: LocaleCatalogue = {
   'tabs.add': 'Qoʻshish',
   'tabs.profile': 'Profil',
 
+  'library.shelfLabel': "SIZNING JAVONINGIZ",
   'library.title': 'Kutubxonam',
   'library.searchPlaceholder': 'Kitoblaringizni qidiring',
   'library.empty.title': 'Hozircha kitob yoʻq',

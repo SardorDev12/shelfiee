@@ -92,6 +92,7 @@ export const en = {
   'tabs.add': 'Add',
   'tabs.profile': 'Profile',
 
+  'library.shelfLabel': "YOUR SHELF",
   'library.title': 'My Library',
   'library.searchPlaceholder': 'Search your books',
   'library.empty.title': 'No books yet',

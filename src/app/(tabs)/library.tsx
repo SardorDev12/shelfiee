@@ -6,12 +6,12 @@ import { ActivityIndicator, BackHandler, FlatList, Platform, Pressable, StyleShe
 import DraggableFlatList, { type RenderItemParams } from 'react-native-draggable-flatlist';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Block } from '@/components/Block';
 import { BookCard } from '@/components/BookCard';
 import { BookCompactRow, COMPACT_FIELDS, type CompactField } from '@/components/BookCompactRow';
 import { BookGridCard } from '@/components/BookGridCard';
 import { GALLERY_TILE_WIDTH, GALLERY_TILE_WIDTH_WIDE } from '@/components/BookCover';
 import { BookTableHeader, BookTableRow } from '@/components/BookTableRow';
-import { useStatusDot } from '@/components/ui/Chip';
 import { plannedYearsOf, type PlannedYearFilter } from '@/lib/plannedYear';
 import { Chip, Divider, EmptyState, ListRow, ScreenSkeleton, Sheet, Text, TextField } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -55,7 +55,7 @@ const COMPACT_FIELD_STORAGE_KEY = 'settings.libraryCompactField';
 
 // 'all' is pinned outside the draggable row (see the header below) — these
 // are the ones the user can reorder.
-const REORDERABLE_FILTERS: LibraryFilter[] = ['want_to_read', 'reading', 'finished', 'exchange', 'sale'];
+const REORDERABLE_FILTERS: LibraryFilter[] = ['finished', 'reading', 'want_to_read', 'exchange', 'sale'];
 const FILTER_ORDER_STORAGE_KEY = 'settings.libraryFilterOrder';
 
 /**
@@ -103,7 +103,6 @@ export default function LibraryScreen() {
   const [viewMode, setViewModeState] = useState<ViewMode>('list');
   const [compactField, setCompactFieldState] = useState<CompactField>('pages');
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
-  const statusDot = useStatusDot();
   const [filterOrder, setFilterOrder] = useState<LibraryFilter[]>(REORDERABLE_FILTERS);
 
   // Multiselect — entered via the header button or a long-press on any card.
@@ -475,6 +474,70 @@ export default function LibraryScreen() {
           </View>
         )}
 
+    {!selectMode ? (
+      <View style={{ maxWidth: isWide ? 560 : undefined }}>
+        <Block bg="#17493B" glowA="#5FB892" glowB="#E2C37C" radius={theme.radius.xl + 2} padding={0}>
+          <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.lg }}>
+            <Text variant="micro" style={{ color: '#E2C37C', fontWeight: '800', letterSpacing: 1.4 }}>
+              {t('library.shelfLabel')}
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 2, marginBottom: theme.spacing.md }}>
+              <Text style={{ color: '#FFFFFF', fontSize: 44, lineHeight: 48, fontWeight: '800', letterSpacing: -1 }}>{total}</Text>
+              <Text variant="body" style={{ color: '#FFFFFF', opacity: 0.8, paddingBottom: 6 }}>{t('reading.statsBooksUnit')}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', height: 14, gap: 3, borderRadius: 7, overflow: 'hidden' }}>
+              {([['finished', '#E2C37C'], ['reading', '#5FB892'], ['want_to_read', '#9FC0FF']] as const).map(([key, color]) =>
+                (filterCounts[key] ?? 0) > 0 ? (
+                  <Pressable
+                    key={key}
+                    onPress={() => {
+                      listRef.current?.scrollToOffset({ offset: 0, animated: false });
+                      setFilter(filter === key ? 'all' : key);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(`library.filter.${key}`)}
+                    style={{ flex: filterCounts[key], backgroundColor: color, opacity: filter === 'all' || filter === key ? 1 : 0.4 }}
+                  />
+                ) : null
+              )}
+            </View>
+          </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: theme.spacing.md, paddingBottom: theme.spacing.lg, paddingLeft: theme.spacing.lg, gap: theme.spacing.sm }}>
+      <Chip onDark label={t('library.filter.all')} count={filterCounts.all} selected={filter === 'all'} onPress={() => {
+          // Back to the top of the list: animated when "Hammasi" is already selected, instant when switching.
+          listRef.current?.scrollToOffset({ offset: 0, animated: filter === 'all' });
+          setFilter('all');
+        }}
+      />
+      <DraggableFlatList
+        horizontal
+        data={filterOrder}
+        keyExtractor={(item) => item}
+        showsHorizontalScrollIndicator={false}
+        style={{ flexShrink: 1 }}
+        contentContainerStyle={{ gap: theme.spacing.sm, paddingRight: theme.spacing.lg }}
+        onDragEnd={({ data }) => reorderFilters(data)}
+        renderItem={({ item, drag, isActive }: RenderItemParams<LibraryFilter>) => (
+          <Pressable
+            onLongPress={drag}
+            disabled={isActive}
+            onPress={() => {
+              // Tapping a filter chip returns to the top of the list — animated when
+              // it is the chip already selected ("Hammasi" again), instant when switching.
+              listRef.current?.scrollToOffset({ offset: 0, animated: filter === item });
+              setFilter(item);
+            }}
+          >
+            <Chip onDark label={t(`library.filter.${item}`)} count={filterCounts[item]} dotColor={({ finished: '#E2C37C', reading: '#5FB892', want_to_read: '#9FC0FF' } as Record<string, string | undefined>)[item]} selected={filter === item} />
+          </Pressable>
+        )}
+      />
+    </View>
+
+        </Block>
+      </View>
+    ) : null}
+
         <View style={isWide ? { maxWidth: 420 } : undefined}>
         <TextField
           placeholder={t('library.searchPlaceholder')}
@@ -496,45 +559,7 @@ export default function LibraryScreen() {
         </View>
       </View>
 
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingVertical: theme.spacing.md,
-          paddingLeft: horizontalPadding,
-          gap: theme.spacing.sm,
-        }}
-      >
-        <Chip label={t('library.filter.all')} count={filterCounts.all} selected={filter === 'all'} onPress={() => {
-            // Back to the top of the list: animated when "Hammasi" is already selected, instant when switching.
-            listRef.current?.scrollToOffset({ offset: 0, animated: filter === 'all' });
-            setFilter('all');
-          }}
-        />
-        <DraggableFlatList
-          horizontal
-          data={filterOrder}
-          keyExtractor={(item) => item}
-          showsHorizontalScrollIndicator={false}
-          style={{ flexShrink: 1 }}
-          contentContainerStyle={{ gap: theme.spacing.sm, paddingRight: theme.spacing.lg }}
-          onDragEnd={({ data }) => reorderFilters(data)}
-          renderItem={({ item, drag, isActive }: RenderItemParams<LibraryFilter>) => (
-            <Pressable
-              onLongPress={drag}
-              disabled={isActive}
-              onPress={() => {
-                // Tapping a filter chip returns to the top of the list — animated when
-                // it is the chip already selected ("Hammasi" again), instant when switching.
-                listRef.current?.scrollToOffset({ offset: 0, animated: filter === item });
-                setFilter(item);
-              }}
-            >
-              <Chip label={t(`library.filter.${item}`)} count={filterCounts[item]} dotColor={(statusDot as Record<string, string | undefined>)[item]} selected={filter === item} />
-            </Pressable>
-          )}
-        />
-      </View>
+      <View style={{ height: theme.spacing.md }} />
 
       {showYears ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm, paddingLeft: horizontalPadding, paddingRight: horizontalPadding, paddingBottom: theme.spacing.md }}>

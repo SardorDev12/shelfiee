@@ -9,8 +9,7 @@ import { useTheme } from '@/theme';
 import type { LibraryEntry } from '@/types/database';
 
 import { BookCover } from './BookCover';
-import { Chip, Text } from './ui';
-import { STATUS_TONE } from './ui/Chip';
+import { Text } from './ui';
 import type { PressableState } from '@/lib/hover';
 
 /**
@@ -86,12 +85,6 @@ export const BookGridCard = memo(function BookGridCard({
           <Text variant="caption" color="textSubtle" numberOfLines={1}>
             {formatAuthors(entry.authors)}
           </Text>
-        ) : null}
-
-        {status === 'reading' && percent != null ? (
-          <Chip readOnly tone={STATUS_TONE.reading} label={`${percent}%`} />
-        ) : status === 'finished' ? (
-          <Chip readOnly tone={STATUS_TONE.finished} label={entry.rating ? `★ ${entry.rating}` : t('status.finished')} />
         ) : null}
 
         {addedByOther ? (
