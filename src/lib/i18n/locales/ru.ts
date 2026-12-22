@@ -92,7 +92,6 @@ export const ru: LocaleCatalogue = {
   'tabs.add': 'Добавить',
   'tabs.profile': 'Профиль',
 
-  'library.shelfLabel': "ТВОЯ ПОЛКА",
   'library.title': 'Моя библиотека',
   'library.searchPlaceholder': 'Поиск по вашим книгам',
   'library.empty.title': 'Пока нет книг',

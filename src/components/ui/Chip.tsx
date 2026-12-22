@@ -18,11 +18,9 @@ export type ChipProps = {
   dotColor?: string;
   /** A count shown after the label. */
   count?: number;
-  /** On a saturated block: a translucent white pill, solid white when selected. */
-  onDark?: boolean;
 };
 
-export function Chip({ label, selected = false, onPress, icon, readOnly = false, tone = 'neutral', dotColor, count, onDark = false }: ChipProps) {
+export function Chip({ label, selected = false, onPress, icon, readOnly = false, tone = 'neutral', dotColor, count }: ChipProps) {
   const theme = useTheme();
 
   const toneColors = {
@@ -39,12 +37,8 @@ export function Chip({ label, selected = false, onPress, icon, readOnly = false,
   // button) and a plain control chip is an outlined raised pill.
   const dark = theme.scheme === 'dark';
   const outlined = dark && !readOnly && tone === 'neutral' && !selected;
-  let background = selected ? (dark ? theme.colors.primarySoft : theme.colors.primary) : outlined ? theme.layer.control : toneColors.bg;
-  let foreground = selected ? (dark ? theme.colors.primaryOnSoft : theme.colors.textInverted) : toneColors.fg;
-  if (onDark) {
-    background = selected ? '#FFFFFF' : 'rgba(255,255,255,0.14)';
-    foreground = selected ? '#14412F' : '#FFFFFF';
-  }
+  const background = selected ? (dark ? theme.colors.primarySoft : theme.colors.primary) : outlined ? theme.layer.control : toneColors.bg;
+  const foreground = selected ? (dark ? theme.colors.primaryOnSoft : theme.colors.textInverted) : toneColors.fg;
 
   const content = (
     <View
@@ -52,8 +46,8 @@ export function Chip({ label, selected = false, onPress, icon, readOnly = false,
         styles.chip,
         {
           backgroundColor: background,
-          borderWidth: outlined || onDark ? 1 : 0,
-          borderColor: onDark ? (selected ? '#FFFFFF' : 'rgba(255,255,255,0.3)') : theme.colors.border,
+          borderWidth: outlined ? 1 : 0,
+          borderColor: theme.colors.border,
           borderRadius: theme.radius.pill,
           paddingVertical: readOnly ? 4 : 8,
           paddingHorizontal: readOnly ? 8 : 14,
