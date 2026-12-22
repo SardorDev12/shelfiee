@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BookCover } from '@/components/BookCover';
+import { Block } from '@/components/Block';
 import { DonutRing } from '@/components/DonutRing';
 import { BackHeader, Card, LoadingState, Rating, Sheet, Text } from '@/components/ui';
 import { formatAuthors, formatDate, formatMonthShort, formatMonthYear, formatWeekRange, formatWeekdayNarrow } from '@/lib/format';
@@ -27,14 +28,28 @@ import {
   type BookCard,
   type PeriodType,
 } from '@/lib/readingStats';
-import { shadow, useLayout, useTheme } from '@/theme';
+import { useLayout, useTheme } from '@/theme';
 import type { LibraryEntry } from '@/types/database';
 
 const PERIODS: PeriodType[] = ['week', 'month', 'year', 'all'];
 
 const CHART_HEIGHT = 128;
+// The saturated look of the Reading home and the landing page.
+const HERO_BG = '#17493B';
+const GOLD = '#E2C37C';
+const INK_ON_GOLD = '#2A2108';
+const BLUE = '#2358C4';
+const CORAL = '#EE4B5A';
+const STREAK_BG = '#E5602A';
+const GOAL_BG = '#5A3FC4';
+const GENRE_COLORS = ['#6D4BD8', '#2E6FE0', '#E5602A', '#EE4B5A', '#2B9A6E', '#D99A2B'];
 /** Books per page in the "books read" list. */
 const BOOKS_PER_PAGE = 10;
+
+/** Upper-cases the first letter of a label that is stored in lower case. */
+function cap(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 /** 5240 -> "5 240": a thin grouping that reads the same in uz, ru and en. */
 function formatCount(value: number): string {
@@ -56,13 +71,6 @@ function pageItems(page: number, pages: number): (number | null)[] {
     result.push(n);
   });
   return result;
-}
-
-/** Days between start and finish, when both are known and the book took at least a day. */
-function finishDays(entry: LibraryEntry): number | null {
-  if (!entry.date_started || !entry.date_finished) return null;
-  const days = Math.round((new Date(entry.date_finished).getTime() - new Date(entry.date_started).getTime()) / 86_400_000);
-  return days > 0 ? days : null;
 }
 
 /**
@@ -164,13 +172,6 @@ export default function ReadingStatsScreen() {
 
   const values = periodStats.chart.map((bucket) => bucket.pages);
   const selected = selectedBucket != null ? periodStats.chart[selectedBucket] : undefined;
-  // Pages per day / week / month / year, over the buckets that have started.
-  const elapsedBuckets = Math.max(1, periodStats.chart.filter((bucket) => bucket.bucketStart <= now).length);
-  const averagePages = Math.round(periodStats.pagesRead / elapsedBuckets);
-  const averageLabel = t(
-    period === 'week' ? 'reading.statsPerDay' : period === 'month' ? 'reading.statsPerWeek' : period === 'year' ? 'reading.statsPerMonth' : 'reading.statsPerYear'
-  );
-
   // Time read in timed sessions during the browsed period (kept on this device).
   const minutesLog = useMinutesLog();
   const periodMinutes = minutesInRange(minutesLog, periodStats.start, periodStats.end);
@@ -193,16 +194,6 @@ export default function ReadingStatsScreen() {
     .sort((a, b) => b.count - a.count);
   const maxCategoryCount = Math.max(1, ...categoryEntries.map((c) => c.count));
 
-  // Records among the books finished in this period.
-  const fastest = periodStats.finishedBooks.reduce<{ entry: LibraryEntry; days: number } | null>((best, entry) => {
-    const days = finishDays(entry);
-    return days != null && (!best || days < best.days) ? { entry, days } : best;
-  }, null);
-  const records: { key: string; label: string; book: { id: string; title: string; coverUrl: string | null; authors: string[] } }[] = [];
-  if (periodStats.longestBook) records.push({ key: 'longest', label: `${t('reading.statsLongestBookTitle')} · ${t('reading.statsPagesCount', { count: periodStats.longestBook.pages })}`, book: periodStats.longestBook });
-  if (fastest) records.push({ key: 'fastest', label: `${t('reading.statsFastestTitle')} · ${t('reading.statsDaysShort', { count: fastest.days })}`, book: { id: fastest.entry.id, title: fastest.entry.title, coverUrl: fastest.entry.cover_url, authors: fastest.entry.authors } });
-  if (periodStats.shortestBook && periodStats.shortestBook.id !== periodStats.longestBook?.id) records.push({ key: 'shortest', label: `${t('reading.statsShortestBookTitle')} · ${t('reading.statsPagesCount', { count: periodStats.shortestBook.pages })}`, book: periodStats.shortestBook });
-
   const offerYear = reviewYearToOffer(library ?? []);
   const hasRatings = periodStats.finishedBooks.some((entry) => entry.rating != null);
 
@@ -223,12 +214,11 @@ export default function ReadingStatsScreen() {
       tiles={[
         { value: timeText, label: t('reading.statsReadingTime') },
         { value: formatCount(periodStats.booksFinished), label: t('reading.statsBooksTile') },
-        { value: formatCount(averagePages), label: averageLabel },
       ]}
     />
   );
 
-  const consistencyBlock = <ConsistencyCard streak={streak} />;
+  const consistencyBlock = <StreakGoalTiles streak={streak} />;
 
   const booksBlock = (
     <ReadBooksCard
@@ -241,18 +231,18 @@ export default function ReadingStatsScreen() {
   );
 
   const libraryBlock = (
-    <Card style={{ borderRadius: theme.radius.xl }}>
-      <CardTitle title={t('reading.statsLibrary')} note={t('reading.statsLibraryTotal', { count: stats.totals.library })} />
+    <Block bg={BLUE} glowA="#5B8FF0" radius={theme.radius.xl} padding={theme.spacing.lg}>
+      <CardTitle title={t('reading.statsLibrary')} note={t('reading.statsLibraryTotal', { count: stats.totals.library })} onColor />
       <LibraryDonut
         total={stats.totals.library}
         unit={t('reading.statsBooksUnit')}
         segments={[
-          { key: 'finished', label: t('status.finished'), count: stats.totals.finished, color: theme.colors.accent },
-          { key: 'reading', label: t('status.reading'), count: stats.totals.reading, color: theme.colors.primary },
-          { key: 'want', label: t('status.want_to_read'), count: stats.totals.wantToRead, color: theme.colors.info },
+          { key: 'finished', label: t('status.finished'), count: stats.totals.finished, color: GOLD },
+          { key: 'reading', label: t('status.reading'), count: stats.totals.reading, color: '#5FB892' },
+          { key: 'want', label: t('status.want_to_read'), count: stats.totals.wantToRead, color: '#9FC0FF' },
         ]}
       />
-    </Card>
+    </Block>
   );
 
   const categoriesBlock =
@@ -276,8 +266,8 @@ export default function ReadingStatsScreen() {
                     height: '100%',
                     width: `${(category.count / maxCategoryCount) * 100}%`,
                     borderRadius: 4,
-                    backgroundColor: theme.colors.primary,
-                    opacity: index === 0 ? 1 : 0.55,
+                    backgroundColor: GENRE_COLORS[index % GENRE_COLORS.length],
+                    opacity: index === 0 ? 1 : 0.75,
                   }}
                 />
               </View>
@@ -287,65 +277,17 @@ export default function ReadingStatsScreen() {
       </Card>
     ) : null;
 
-  const recordsBlock =
-    records.length > 0 ? (
-      <Card style={{ borderRadius: theme.radius.xl }}>
-        <CardTitle title={t('reading.statsRecords')} note={navLabel()} />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.md, paddingBottom: 4 }}>
-          {records.map((record) => (
-            <Pressable
-              key={record.key}
-              onPress={() => router.push(`/book/${record.book.id}`)}
-              accessibilityRole="button"
-              accessibilityLabel={`${record.label}: ${record.book.title}`}
-              style={({ pressed }) => [{ width: 128 }, pressed && { opacity: 0.7 }]}
-            >
-              <View style={{ borderRadius: theme.radius.sm, ...shadow.raised }}>
-                <BookCover uri={record.book.coverUrl} title={record.book.title} authors={record.book.authors} width={128} radius={theme.radius.sm} />
-                <View style={{ position: 'absolute', left: 6, top: 6, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: theme.radius.pill, paddingHorizontal: 7, paddingVertical: 2 }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 10, lineHeight: 13, fontWeight: '700' }}>{record.label}</Text>
-                </View>
-              </View>
-              <Text variant="caption" numberOfLines={2} style={{ fontWeight: '600', marginTop: 6 }}>
-                {record.book.title}
-              </Text>
-              {record.book.authors.length > 0 ? (
-                <Text variant="micro" color="textSubtle" numberOfLines={1}>
-                  {formatAuthors(record.book.authors)}
-                </Text>
-              ) : null}
-            </Pressable>
-          ))}
-        </ScrollView>
-      </Card>
-    ) : null;
-
   const bestReadsBlock =
     hasRatings && period !== 'week' ? (
-      <Pressable
-        onPress={() => setBestReadsOpen(true)}
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          {
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: theme.spacing.md,
-            backgroundColor: theme.colors.primarySoft,
-            borderRadius: theme.radius.xl,
-            paddingVertical: theme.spacing.md,
-            paddingHorizontal: theme.spacing.lg,
-          },
-          pressed && { opacity: 0.8 },
-        ]}
-      >
-        <View style={{ width: 36, height: 36, borderRadius: theme.radius.pill, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="star" size={18} color={theme.colors.textInverted} />
+      <Block bg={CORAL} glowA="#F4793F" radius={theme.radius.xl} padding={0} onPress={() => setBestReadsOpen(true)} label={t('reading.statsBestReads')} style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md, paddingVertical: theme.spacing.md, paddingHorizontal: theme.spacing.lg }}>
+        <View style={{ width: 38, height: 38, borderRadius: theme.radius.pill, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="star" size={18} color={CORAL} />
         </View>
-        <Text variant="bodyStrong" style={{ flex: 1, color: theme.colors.primaryOnSoft }}>
+        <Text variant="bodyStrong" style={{ flex: 1, color: '#FFFFFF', fontSize: 17 }}>
           {t('reading.statsBestReads')}
         </Text>
-        <Ionicons name="chevron-forward" size={18} color={theme.colors.primaryOnSoft} />
-      </Pressable>
+        <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+      </Block>
     ) : null;
 
   const columnWidth = { width: '100%', maxWidth: contentWidths[isWide ? 'detail' : 'page'], alignSelf: 'center', paddingHorizontal: pagePadding } as const;
@@ -410,7 +352,6 @@ export default function ReadingStatsScreen() {
               <View style={{ flex: 1.15, minWidth: 0, gap: theme.spacing.lg }}>
                 {heroBlock}
                 {consistencyBlock}
-                {recordsBlock}
                 {bestReadsBlock}
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: theme.spacing.lg }}>
@@ -426,7 +367,6 @@ export default function ReadingStatsScreen() {
               {booksBlock}
               {libraryBlock}
               {categoriesBlock}
-              {recordsBlock}
               {bestReadsBlock}
             </View>
           )}
@@ -463,13 +403,13 @@ export default function ReadingStatsScreen() {
 }
 
 /** A card heading: the title on the left, a quiet note on the right. */
-function CardTitle({ title, note }: { title: string; note?: string }) {
+function CardTitle({ title, note, onColor = false }: { title: string; note?: string; onColor?: boolean }) {
   const theme = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: theme.spacing.md, marginBottom: theme.spacing.md }}>
-      <Text variant="heading">{title}</Text>
+      <Text variant="heading" style={onColor ? { color: '#FFFFFF' } : undefined}>{title}</Text>
       {note ? (
-        <Text variant="caption" color="textSubtle" numberOfLines={1} style={{ flexShrink: 1 }}>
+        <Text variant="caption" color="textSubtle" numberOfLines={1} style={[{ flexShrink: 1 }, onColor && { color: '#FFFFFF', opacity: 0.85 }]}>
           {note}
         </Text>
       ) : null}
@@ -541,10 +481,10 @@ function PeriodTabs({ period, onSelect }: { period: PeriodType; onSelect: (perio
             accessibilityState={{ selected: active }}
             style={[
               { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: theme.spacing.sm, borderRadius: theme.radius.pill },
-              active && { backgroundColor: theme.scheme === 'dark' ? theme.layer.floating : theme.colors.surfaceRaised, ...shadow.card },
+              active && { backgroundColor: '#1F5C4A' },
             ]}
           >
-            <Text variant="label" color={active ? 'text' : 'textMuted'} style={{ fontWeight: active ? '700' : '500' }}>
+            <Text variant="label" color={active ? undefined : 'textMuted'} style={{ fontWeight: active ? '700' : '500', ...(active ? { color: '#FFFFFF' } : null) }}>
               {labels[p]}
             </Text>
           </Pressable>
@@ -589,15 +529,14 @@ function HeroStats({
   tiles: { value: string; label: string }[];
 }) {
   const theme = useTheme();
-  const ink = theme.colors.onHero;
+  const ink = '#FFFFFF';
   const max = Math.max(1, ...values);
   const empty = values.every((v) => v === 0);
   // Room above the tallest bar for its value label.
   const barArea = CHART_HEIGHT - 22;
 
   return (
-    <View style={{ backgroundColor: theme.colors.hero, borderRadius: theme.radius.xl + 4, padding: theme.spacing.lg, gap: theme.spacing.md, overflow: 'hidden', ...shadow.raised }}>
-      <View pointerEvents="none" style={{ position: 'absolute', right: -60, top: -70, width: 200, height: 200, borderRadius: 100, backgroundColor: theme.colors.heroAccent, opacity: 0.1 }} />
+    <Block bg={HERO_BG} glowA="#5FB892" glowB={GOLD} radius={theme.radius.xl + 4} padding={theme.spacing.lg} style={{ gap: theme.spacing.md }}>
 
       <View style={{ gap: 2 }}>
         <Text variant="micro" style={{ color: ink, opacity: 0.8, letterSpacing: 1, fontWeight: '700' }}>
@@ -609,9 +548,9 @@ function HeroStats({
             {unit}
           </Text>
           {change != null ? (
-            <View style={{ marginLeft: 'auto', marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: change < 0 ? 'rgba(238,138,123,0.22)' : 'rgba(124,194,152,0.24)', borderRadius: theme.radius.pill, paddingHorizontal: 10, paddingVertical: 4 }}>
-              <Ionicons name={change > 0 ? 'trending-up' : change < 0 ? 'trending-down' : 'remove'} size={14} color={ink} />
-              <Text variant="caption" style={{ color: ink, fontWeight: '700' }}>{`${change > 0 ? '+' : ''}${change}%`}</Text>
+            <View style={{ marginLeft: 'auto', marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: GOLD, borderRadius: theme.radius.pill, paddingHorizontal: 10, paddingVertical: 4 }}>
+              <Ionicons name={change > 0 ? 'trending-up' : change < 0 ? 'trending-down' : 'remove'} size={14} color={INK_ON_GOLD} />
+              <Text variant="caption" style={{ color: INK_ON_GOLD, fontWeight: '800' }}>{`${change > 0 ? '+' : ''}${change}%`}</Text>
             </View>
           ) : null}
         </View>
@@ -643,7 +582,7 @@ function HeroStats({
                   accessibilityState={{ selected: isSelected }}
                   style={{ flex: 1, height: CHART_HEIGHT, justifyContent: 'flex-end', alignItems: 'center' }}
                 >
-                  <Text style={{ color: isSelected ? theme.colors.heroAccent : ink, opacity: isSelected ? 1 : 0.85, fontSize: 11, lineHeight: 14, fontWeight: '700', marginBottom: 4 }} numberOfLines={1}>
+                  <Text style={{ color: isSelected ? GOLD : ink, opacity: isSelected ? 1 : 0.85, fontSize: 11, lineHeight: 14, fontWeight: '700', marginBottom: 4 }} numberOfLines={1}>
                     {formatCompact(v)}
                   </Text>
                   <View
@@ -655,7 +594,7 @@ function HeroStats({
                       borderTopRightRadius: 7,
                       borderBottomLeftRadius: 3,
                       borderBottomRightRadius: 3,
-                      backgroundColor: isSelected ? theme.colors.heroAccent : 'rgba(255,255,255,0.24)',
+                      backgroundColor: isSelected ? GOLD : 'rgba(255,255,255,0.28)',
                     }}
                   />
                 </Pressable>
@@ -665,7 +604,7 @@ function HeroStats({
           <View style={{ flexDirection: 'row', gap: 6, marginTop: theme.spacing.sm }}>
             {buckets.map((bucket, index) => (
               <View key={index} style={{ flex: 1, alignItems: 'center' }}>
-                <Text variant="micro" style={{ color: selected === index ? theme.colors.heroAccent : ink, opacity: selected === index ? 1 : 0.7, fontWeight: selected === index ? '700' : '500' }}>
+                <Text variant="micro" style={{ color: selected === index ? GOLD : ink, opacity: selected === index ? 1 : 0.7, fontWeight: selected === index ? '700' : '500' }}>
                   {labelFor(bucket.bucketStart)}
                 </Text>
               </View>
@@ -676,105 +615,54 @@ function HeroStats({
 
       <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
         {tiles.map((tile) => (
-          <View key={tile.label} style={{ flex: 1, minWidth: 0, backgroundColor: 'rgba(255,255,255,0.09)', borderRadius: theme.radius.md + 2, padding: theme.spacing.sm + 2 }}>
-            <Text style={{ color: ink, fontSize: 17, lineHeight: 22, fontWeight: '800' }} numberOfLines={2}>
+          <View key={tile.label} style={{ flex: 1, minWidth: 0, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: theme.radius.md + 2, padding: theme.spacing.sm + 2, alignItems: 'center' }}>
+            <Text style={{ color: ink, fontSize: 19, lineHeight: 24, fontWeight: '800' }} numberOfLines={2}>
               {tile.value}
             </Text>
-            <Text variant="micro" style={{ color: ink, opacity: 0.75 }} numberOfLines={2}>
+            <Text variant="micro" style={{ color: ink, opacity: 0.85, textAlign: 'center' }} numberOfLines={2}>
               {tile.label}
             </Text>
           </View>
         ))}
       </View>
-    </View>
+    </Block>
   );
 }
 
-/** Streak numbers and this month as a calendar, each day shaded by how much of the daily goal was read. */
-function ConsistencyCard({ streak }: { streak: { current: number; longest: number } }) {
+/** Two tiles: the streak (orange) and the days this month the daily goal was reached (purple), with the last week as dots. */
+function StreakGoalTiles({ streak }: { streak: { current: number; longest: number } }) {
   const theme = useTheme();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const log = useMinutesLog();
   const goal = useDailyGoal();
 
   const today = new Date();
-  const year = today.getFullYear();
-  const month = today.getMonth();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  // Monday-first: how many empty cells come before the 1st.
-  const lead = (new Date(year, month, 1).getDay() + 6) % 7;
-  const minutesOn = (day: number) => log[dayKey(new Date(year, month, day))] ?? 0;
-  const goalDays = Array.from({ length: today.getDate() }, (_, i) => minutesOn(i + 1)).filter((m) => m >= goal).length;
-
-  const weekdayHeads = Array.from({ length: 7 }, (_, i) => formatWeekdayNarrow(new Date(2024, 0, 1 + i), locale));
-  const cells: (number | null)[] = [...Array.from({ length: lead }, () => null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
-  while (cells.length % 7 !== 0) cells.push(null);
-  const rows = Array.from({ length: cells.length / 7 }, (_, r) => cells.slice(r * 7, r * 7 + 7));
-
-  function shade(minutes: number): { bg: string; fg: string } {
-    const ratio = minutes / Math.max(1, goal);
-    if (minutes <= 0) return { bg: theme.colors.surfaceSunken, fg: theme.colors.textMuted };
-    if (ratio < 0.34) return { bg: `${theme.colors.primary}47`, fg: theme.colors.text };
-    if (ratio < 0.67) return { bg: `${theme.colors.primary}85`, fg: theme.colors.text };
-    if (ratio < 1) return { bg: `${theme.colors.primary}C2`, fg: theme.colors.textInverted };
-    return { bg: theme.colors.primary, fg: theme.colors.textInverted };
-  }
-
-  const tile = (value: string, label: string, accent = false) => (
-    <View style={{ flex: 1, minWidth: 0, backgroundColor: accent ? theme.colors.accentSoft : theme.colors.surfaceSunken, borderRadius: theme.radius.md + 2, padding: theme.spacing.sm + 2 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        {accent ? <Ionicons name="flame" size={16} color={theme.colors.accent} /> : null}
-        <Text style={{ fontSize: 18, lineHeight: 24, fontWeight: '800', color: accent ? theme.colors.accentOnSoft : theme.colors.text }} numberOfLines={1}>
-          {value}
-        </Text>
-      </View>
-      <Text variant="micro" color="textMuted" numberOfLines={2}>
-        {label}
-      </Text>
-    </View>
-  );
+  const monthDays = today.getDate();
+  const goalDays = Array.from({ length: monthDays }, (_, i) => log[dayKey(new Date(today.getFullYear(), today.getMonth(), i + 1))] ?? 0).filter((m) => m >= goal).length;
+  // The last seven days, oldest first; lit when the goal was reached.
+  const lastWeek = Array.from({ length: 7 }, (_, i) => (log[dayKey(new Date(today.getFullYear(), today.getMonth(), monthDays - 6 + i))] ?? 0) >= goal);
 
   return (
-    <Card style={{ borderRadius: theme.radius.xl }}>
-      <CardTitle title={t('reading.statsConsistency')} note={formatMonthYear(today, locale)} />
-      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-        {tile(t('reading.statsDays', { count: streak.current }), t('reading.statsStreakNow'), true)}
-        {tile(t('reading.statsDays', { count: streak.longest }), t('reading.statsStreakBest'))}
-        {tile(`${goalDays} / ${today.getDate()}`, t('reading.statsGoalDays'))}
-      </View>
-
-      <View style={{ marginTop: theme.spacing.md, gap: 5 }}>
+    <View style={{ flexDirection: 'row', gap: theme.spacing.md }}>
+      <Block bg={STREAK_BG} glowA="#FF9A5C" radius={theme.radius.xl} padding={theme.spacing.lg} style={{ flex: 1, minHeight: 150, justifyContent: 'space-between' }}>
+        <View>
+          <Text style={{ color: '#FFFFFF', fontSize: 16, lineHeight: 20, fontWeight: '800' }}>{cap(t('reading.statsStreakNow'))}</Text>
+          <Text variant="caption" style={{ color: '#FFFFFF', opacity: 0.88 }}>{`${cap(t('reading.statsStreakBest'))}: ${t('reading.statsDays', { count: streak.longest })}`}</Text>
+        </View>
+        <Text style={{ color: '#FFFFFF', fontSize: 44, lineHeight: 48, fontWeight: '800', letterSpacing: -1 }}>{streak.current}</Text>
+      </Block>
+      <Block bg={GOAL_BG} glowA="#8F73F0" radius={theme.radius.xl} padding={theme.spacing.lg} style={{ flex: 1, minHeight: 150, justifyContent: 'space-between' }}>
+        <View>
+          <Text style={{ color: '#FFFFFF', fontSize: 16, lineHeight: 20, fontWeight: '800' }}>{cap(t('reading.statsGoalDays'))}</Text>
+          <Text variant="caption" style={{ color: '#FFFFFF', opacity: 0.88 }}>{`${goalDays} / ${monthDays}`}</Text>
+        </View>
         <View style={{ flexDirection: 'row', gap: 5 }}>
-          {weekdayHeads.map((head, i) => (
-            <Text key={i} variant="micro" color="textSubtle" style={{ flex: 1, textAlign: 'center' }}>
-              {head}
-            </Text>
+          {lastWeek.map((hit, i) => (
+            <View key={i} style={{ flex: 1, aspectRatio: 1, borderRadius: 7, backgroundColor: hit ? '#FFE08A' : 'rgba(255,255,255,0.3)' }} />
           ))}
         </View>
-        {rows.map((row, r) => (
-          <View key={r} style={{ flexDirection: 'row', gap: 5 }}>
-            {row.map((day, c) => {
-              if (day == null) return <View key={c} style={{ flex: 1 }} />;
-              const future = day > today.getDate();
-              const isToday = day === today.getDate();
-              const colors = shade(minutesOn(day));
-              return (
-                <View
-                  key={c}
-                  style={[
-                    { flex: 1, aspectRatio: 1, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: future ? 'transparent' : colors.bg },
-                    future && { borderWidth: 1, borderStyle: 'dashed', borderColor: theme.colors.border },
-                    isToday && { borderWidth: 2, borderColor: theme.colors.accent },
-                  ]}
-                >
-                  <Text style={{ fontSize: 11, lineHeight: 14, fontWeight: isToday ? '800' : '600', color: future ? theme.colors.textSubtle : colors.fg }}>{day}</Text>
-                </View>
-              );
-            })}
-          </View>
-        ))}
-      </View>
-    </Card>
+      </Block>
+    </View>
   );
 }
 
@@ -911,9 +799,9 @@ function LibraryDonut({
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xl }}>
-      <DonutRing size={108} thickness={14} trackColor={theme.colors.surfaceSunken} parts={segments.map((s) => ({ value: s.count, color: s.color }))}>
-        <Text style={{ fontSize: 24, lineHeight: 28, fontWeight: '800' }}>{formatCount(total)}</Text>
-        <Text variant="micro" color="textMuted">
+      <DonutRing size={108} thickness={14} trackColor="rgba(255,255,255,0.2)" parts={segments.map((s) => ({ value: s.count, color: s.color }))}>
+        <Text style={{ fontSize: 24, lineHeight: 28, fontWeight: '800', color: '#FFFFFF' }}>{formatCount(total)}</Text>
+        <Text variant="micro" style={{ color: '#FFFFFF', opacity: 0.85 }}>
           {unit}
         </Text>
       </DonutRing>
@@ -921,10 +809,10 @@ function LibraryDonut({
         {segments.map((segment) => (
           <View key={segment.key} style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
             <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: segment.color }} />
-            <Text variant="body" color="textMuted" style={{ flex: 1 }} numberOfLines={1}>
+            <Text variant="body" style={{ flex: 1, color: '#FFFFFF' }} numberOfLines={1}>
               {segment.label}
             </Text>
-            <Text variant="bodyStrong">{segment.count}</Text>
+            <Text variant="bodyStrong" style={{ color: '#FFFFFF' }}>{segment.count}</Text>
           </View>
         ))}
       </View>
