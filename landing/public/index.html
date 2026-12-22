@@ -2,65 +2,41 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<script src="/assets/theme-init.js"></script>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F2A22">
 <title data-i18n="meta.title">Shelfiee — kutubxonangiz choʻntagingizda</title>
-<meta name="description" content="Kitoblaringizni yigʻing, har kuni oʻqing, seriyangizni saqlang va yil natijalaringizni doʻstlar bilan ulashing. iOS, Android va veb uchun bepul." data-i18n-attr="content:meta.description">
+<meta name="description" content="Har bir kitobni kuzating, har kuni biroz oʻqing, doʻstlar bilan almashing va yilingizni 60 soniyalik videoga aylantiring. Veb, iPhone va Android uchun bepul." data-i18n-attr="content:meta.description">
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <link rel="apple-touch-icon" href="/assets/icon-128.png">
 <meta property="og:title" content="Shelfiee — kutubxonangiz choʻntagingizda" data-i18n-attr="content:meta.title">
-<meta property="og:description" content="Kitoblaringizni yigʻing, har kuni oʻqing, seriyangizni saqlang va yil natijalaringizni doʻstlar bilan ulashing." data-i18n-attr="content:meta.description">
+<meta property="og:description" content="Har bir kitobni kuzating, har kuni biroz oʻqing, doʻstlar bilan almashing va yilingizni 60 soniyalik videoga aylantiring." data-i18n-attr="content:meta.description">
 <meta property="og:type" content="website">
 <meta property="og:image" content="/assets/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
 
 <nav class="nav" id="nav">
-  <div class="wrap nav-row">
+  <div class="in nav-row">
     <a class="brand" href="#top"><img src="/assets/icon-128.png" alt="">Shelfiee</a>
-    <div class="nav-links">
-      <a href="#kutubxona" data-i18n="nav.library"></a>
-      <a href="#mutolaa" data-i18n="nav.reading"></a>
-      <a href="#dostlar" data-i18n="nav.friends"></a>
-      <a href="#almashuv" data-i18n="nav.exchange"></a>
+    <div class="links">
+      <a href="#features" data-i18n="nav.features"></a>
+      <a href="#year" data-i18n="nav.year"></a>
+      <a href="#how" data-i18n="nav.how"></a>
     </div>
     <div class="nav-cta">
-      <div class="desktop-controls">
-        <div class="lang-menu">
-          <button type="button" class="lang-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Til" data-i18n-attr="aria-label:controls.langAriaLabel"><span class="lang-current">UZ</span><svg width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l4 4 4-4"/></svg></button>
-          <div class="lang-list" role="listbox" hidden>
-            <button type="button" role="option" class="lang-opt" data-lang="uz"><span class="lang-code">UZ</span>Oʻzbekcha</button>
-            <button type="button" role="option" class="lang-opt" data-lang="ru"><span class="lang-code">RU</span>Русский</button>
-            <button type="button" role="option" class="lang-opt" data-lang="en"><span class="lang-code">EN</span>English</button>
-          </div>
-        </div>
-        <button type="button" class="theme-toggle" aria-label="Mavzuni almashtirish" data-i18n-attr="aria-label:controls.themeAriaLabel"><svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="22"/><line x1="4.2" y1="4.2" x2="6" y2="6"/><line x1="18" y1="18" x2="19.8" y2="19.8"/><line x1="2" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="22" y2="12"/><line x1="4.2" y1="19.8" x2="6" y2="18"/><line x1="18" y1="6" x2="19.8" y2="4.2"/></svg><svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
-      </div>
-      <a class="btn btn-primary btn-sm" href="https://app.shelfiee.uz" rel="noopener" data-i18n="nav.start"></a>
-      <button class="menu-btn" id="menuBtn" aria-label="Menyu" aria-expanded="false" data-i18n-attr="aria-label:nav.menuAriaLabel">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-      </button>
-    </div>
-  </div>
-  <div class="wrap mobile-panel" id="mobilePanel">
-    <a href="#kutubxona" data-i18n="nav.library"></a>
-    <a href="#mutolaa" data-i18n="nav.reading"></a>
-    <a href="#dostlar" data-i18n="nav.friends"></a>
-    <a href="#almashuv" data-i18n="nav.exchange"></a>
-    <div class="mobile-controls">
       <div class="lang-menu">
-          <button type="button" class="lang-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Til" data-i18n-attr="aria-label:controls.langAriaLabel"><span class="lang-current">UZ</span><svg width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l4 4 4-4"/></svg></button>
-          <div class="lang-list" role="listbox" hidden>
-            <button type="button" role="option" class="lang-opt" data-lang="uz"><span class="lang-code">UZ</span>Oʻzbekcha</button>
-            <button type="button" role="option" class="lang-opt" data-lang="ru"><span class="lang-code">RU</span>Русский</button>
-            <button type="button" role="option" class="lang-opt" data-lang="en"><span class="lang-code">EN</span>English</button>
-          </div>
+        <button type="button" class="lang-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Til" data-i18n-attr="aria-label:controls.langAriaLabel"><span class="lang-current">UZ</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
+        <div class="lang-list" role="listbox" hidden>
+          <button type="button" role="option" class="lang-opt" data-lang="uz"><span class="lang-code">UZ</span>Oʻzbekcha</button>
+          <button type="button" role="option" class="lang-opt" data-lang="ru"><span class="lang-code">RU</span>Русский</button>
+          <button type="button" role="option" class="lang-opt" data-lang="en"><span class="lang-code">EN</span>English</button>
         </div>
-        <button type="button" class="theme-toggle" aria-label="Mavzuni almashtirish" data-i18n-attr="aria-label:controls.themeAriaLabel"><svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="22"/><line x1="4.2" y1="4.2" x2="6" y2="6"/><line x1="18" y1="18" x2="19.8" y2="19.8"/><line x1="2" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="22" y2="12"/><line x1="4.2" y1="19.8" x2="6" y2="18"/><line x1="18" y1="6" x2="19.8" y2="4.2"/></svg><svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+      </div>
+      <a class="btn gold nb" href="https://app.shelfiee.uz" rel="noopener" data-i18n="nav.start"></a>
     </div>
   </div>
 </nav>
@@ -68,183 +44,126 @@
 <main id="top">
 
   <header class="hero">
-    <div class="wrap hero-grid">
-      <div>
+    <div class="in hero-grid">
+      <div class="hero-copy">
         <span class="eyebrow" data-i18n="hero.eyebrow"></span>
-        <h1 data-i18n="hero.title"></h1>
-        <p class="hero-sub" data-i18n="hero.subtitle"></p>
-        <div class="hero-ctas">
-          <a class="btn btn-primary" href="https://app.shelfiee.uz" rel="noopener"><span data-i18n="hero.ctaPrimary"></span> →</a>
-          <a class="btn btn-secondary" href="#kutubxona" data-i18n="hero.ctaSecondary"></a>
+        <h1><span data-i18n="hero.title1"></span> <em data-i18n="hero.title2"></em></h1>
+        <p class="lead" data-i18n="hero.lead"></p>
+        <div class="cta">
+          <a class="btn gold" href="https://app.shelfiee.uz?ref=landing-hero" rel="noopener"><span data-i18n="hero.ctaPrimary"></span> →</a>
+          <a class="btn ghost" href="#year"><span aria-hidden="true">▶</span> <span data-i18n="hero.ctaSecondary"></span></a>
         </div>
-        <p class="hero-note" data-i18n="hero.note"></p>
+        <p class="note" data-i18n="hero.note"></p>
       </div>
 
-      <div class="phones" aria-hidden="true">
-        <div class="phone">
-          <div class="ph-top"><span data-i18n="p1.reading"></span><span class="pill" data-i18n="p1.streak"></span></div>
-          <div class="cover"><span data-i18n="p1.book"></span></div>
-          <div class="ph-title" data-i18n="p1.book"></div>
-          <div class="ph-sub" data-i18n="p1.author"></div>
-          <div class="bar"><i class="w45"></i></div>
-          <div class="ph-sub" data-i18n="p1.pages"></div>
-          <div class="row2"><span data-i18n="p1.read"></span><span data-i18n="p1.update"></span></div>
-          <div class="mini" data-i18n="p1.goal"></div>
-        </div>
-        <div class="phone">
-          <div class="ph-top"><span data-i18n="p2.title"></span><span class="pill" data-i18n="p1.streak"></span></div>
-          <div class="ring"><b>18:42</b></div>
-          <div class="ph-sub" data-i18n="p2.goal"></div>
-          <div class="mini" data-i18n="p2.friends"></div>
-          <div class="row2"><span data-i18n="p2.finish"></span></div>
-        </div>
-        <div class="phone">
-          <div class="ph-top"><span data-i18n="p3.title"></span><span class="pill" data-i18n="p3.period"></span></div>
-          <div class="stat3"><div><b>24</b><span data-i18n="p3.books"></span></div><div><b>1 285</b><span data-i18n="p3.pages"></span></div></div>
-          <div class="bars"><i class="h30"></i><i class="h55"></i><i class="h40"></i><i class="h90 on"></i><i class="h60"></i><i class="h70"></i><i class="h35"></i></div>
-          <div class="mini" data-i18n="p3.streak"></div>
-        </div>
+      <div class="stage" aria-hidden="true">
+        <div class="chipf c1" data-i18n="chip.streak"></div>
+        <div class="chipf c2" data-i18n="chip.books"></div>
+        <div class="chipf c3" data-i18n="chip.sprinter"></div>
+
+        <div class="phone p2"><div class="cut"></div><div class="scr"><div class="mini">
+          <div class="sb"><span>9:41</span></div>
+          <h4 data-i18n="scr.goal"></h4>
+          <div class="goalbox"><b>24 / 30</b><small data-i18n="scr.goalLine"></small><div class="bar"><i></i></div></div>
+          <div class="cvg" id="goalCovers"></div>
+        </div></div></div>
+
+        <div class="phone p1"><div class="cut"></div><div class="scr">
+          <div class="sb"><span>9:41</span><span>●●● ▰</span></div>
+          <div class="ring">
+            <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" fill="none" stroke="#4A4C52" stroke-width="10" stroke-dasharray="2.6 3.4"/><path d="M100,12 A88,88 0 0 1 112,12.7" fill="none" stroke="#78C8A4" stroke-width="10" stroke-linecap="round"/></svg>
+            <b>29:27<small data-i18n="scr.left"></small></b>
+          </div>
+          <div class="hint" data-i18n="scr.hint"></div>
+          <div class="btnrow"><i data-i18n="scr.finish"></i><i data-i18n="scr.pause"></i></div>
+        </div></div>
+
+        <div class="phone p3"><div class="cut"></div><div class="scr"><div class="mini">
+          <div class="sb"><span>9:41</span></div>
+          <h4 data-i18n="scr.library"></h4>
+          <div class="cvg" id="libCovers"></div>
+        </div></div></div>
       </div>
     </div>
   </header>
 
-  <section id="kutubxona" class="">
-    <div class="wrap">
-      <div class="head">
-        <span class="eyebrow" data-i18n="lib.eyebrow"></span>
-        <h2 data-i18n="lib.title"></h2>
-        <p data-i18n="lib.subtitle"></p>
-      </div>
-      <div class="grid">
-        <div class="card">
-          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div>
-          <h3 data-i18n="lib.c1.t"></h3>
-          <p data-i18n="lib.c1.b"></p>
-        </div>
-        <div class="card">
-          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v6H4zM4 14h16v6H4z"/></svg></div>
-          <h3 data-i18n="lib.c2.t"></h3>
-          <p data-i18n="lib.c2.b"></p>
-        </div>
-        <div class="card">
-          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></div>
-          <h3 data-i18n="lib.c3.t"></h3>
-          <p data-i18n="lib.c3.b"></p>
-        </div>
-        <div class="card">
-          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></div>
-          <h3 data-i18n="lib.c4.t"></h3>
-          <p data-i18n="lib.c4.b"></p>
-        </div>
-      </div>
-    </div>
-  </section>
+  <div class="tickw"><div class="tick" aria-hidden="true"><div class="track" id="ticker"></div></div></div>
 
-  <section id="mutolaa" class="alt">
-    <div class="wrap split">
+  <section class="year" id="year">
+    <div class="in year-grid">
       <div>
-        <span class="eyebrow" data-i18n="read.eyebrow"></span>
-        <h2 class="h2" data-i18n="read.title"></h2>
-        <p class="lead" data-i18n="read.subtitle"></p>
-        <div class="grid two">
-        <div class="card">
-          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg></div>
-          <h3 data-i18n="read.c1.t"></h3>
-          <p data-i18n="read.c1.b"></p>
-        </div>
-        <div class="card">
-          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></div>
-          <h3 data-i18n="read.c2.t"></h3>
-          <p data-i18n="read.c2.b"></p>
-        </div>
-        </div>
+        <span class="tag" data-i18n="year.tag"></span>
+        <h2 data-i18n="year.title"></h2>
+        <p data-i18n="year.text"></p>
+        <a class="btn gold" href="https://app.shelfiee.uz?ref=landing-year" rel="noopener"><span data-i18n="year.cta"></span> →</a>
       </div>
-      <div class="share" aria-hidden="true">
-        <h4 data-i18n="yc.title"></h4>
-        <div class="tiles">
-          <div><b>24</b><span data-i18n="yc.books"></span></div>
-          <div><b>1 285</b><span data-i18n="yc.pages"></span></div>
-          <div><b>31</b><span data-i18n="yc.streak"></span></div>
-          <div><b>⚡</b><span data-i18n="yc.type"></span></div>
+      <div class="stp" aria-hidden="true">
+        <div class="story"><div class="scr">
+          <div class="pg"><i></i><i></i><i></i><i></i></div>
+          <div class="sl s1"><div><small data-i18n="story.1k"></small><strong>24</strong><span data-i18n="story.1v"></span></div></div>
+          <div class="sl s2"><div><small data-i18n="story.2k"></small><strong>77%</strong><span data-i18n="story.2v"></span></div></div>
+          <div class="sl s3x"><div><small data-i18n="story.3k"></small><strong>3</strong><span data-i18n="story.3v"></span></div></div>
+          <div class="sl s4"><div><small data-i18n="story.4k"></small><strong>⚡</strong><span data-i18n="story.4v"></span></div></div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bento-s" id="features">
+    <div class="in">
+      <h2 data-i18n="feat.title"></h2>
+      <p class="sub" data-i18n="feat.sub"></p>
+      <div class="bento">
+        <div class="t tp s3">
+          <div><h3 data-i18n="t1.title"></h3><p data-i18n="t1.text"></p></div>
+          <div class="vis rg" aria-hidden="true"><svg viewBox="0 0 130 130"><circle cx="65" cy="65" r="56" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="10"/><circle cx="65" cy="65" r="56" fill="none" stroke="#FFE08A" stroke-width="10" stroke-linecap="round" stroke-dasharray="352" stroke-dashoffset="90" transform="rotate(-90 65 65)"/></svg><b>22:10</b></div>
+        </div>
+        <div class="t to s3">
+          <div><h3 data-i18n="t2.title"></h3><p data-i18n="t2.text"></p></div>
+          <div class="vis dots" id="streakDots" aria-hidden="true"></div>
+        </div>
+        <div class="t tg s2">
+          <div><h3 data-i18n="t3.title"></h3><p data-i18n="t3.text"></p></div>
+          <div class="vis plan" aria-hidden="true"><span class="pin soft">2027</span><span class="pin solid">2026 ✓</span></div>
+        </div>
+        <div class="t tgold s2">
+          <div><h3 data-i18n="t4.title"></h3><p data-i18n="t4.text"></p></div>
+          <div class="vis pin" data-i18n="t4.pin"></div>
+        </div>
+        <div class="t tb s2">
+          <div><h3 data-i18n="t5.title"></h3><p data-i18n="t5.text"></p></div>
+          <div class="vis av" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+        </div>
+        <div class="t tw s3">
+          <div><h3 data-i18n="t6.title"></h3><p data-i18n="t6.text"></p></div>
+          <div class="vis shelf" id="shelf" aria-hidden="true"></div>
+        </div>
+        <div class="t tk s3">
+          <div><h3 data-i18n="t7.title"></h3><p data-i18n="t7.text"></p></div>
+          <div class="vis fmt" aria-hidden="true"><b>Excel</b><b>CSV</b><b>JSON</b></div>
         </div>
       </div>
     </div>
   </section>
 
-  <section id="dostlar" class="">
-    <div class="wrap">
-      <div class="head">
-        <span class="eyebrow" data-i18n="fr.eyebrow"></span>
-        <h2 data-i18n="fr.title"></h2>
-        <p data-i18n="fr.subtitle"></p>
-      </div>
-      <div class="grid">
-        <div class="card">
-          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg></div>
-          <h3 data-i18n="fr.c1.t"></h3>
-          <p data-i18n="fr.c1.b"></p>
-        </div>
-        <div class="card">
-          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg></div>
-          <h3 data-i18n="fr.c2.t"></h3>
-          <p data-i18n="fr.c2.b"></p>
-        </div>
-        <div class="card">
-          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h14"/></svg></div>
-          <h3 data-i18n="fr.c3.t"></h3>
-          <p data-i18n="fr.c3.b"></p>
-        </div>
+  <section class="steps" id="how">
+    <div class="in">
+      <h2 data-i18n="how.title"></h2>
+      <div class="row">
+        <div class="step"><b>1</b><h3 data-i18n="how1.title"></h3><p data-i18n="how1.text"></p></div>
+        <div class="step"><b>2</b><h3 data-i18n="how2.title"></h3><p data-i18n="how2.text"></p></div>
+        <div class="step"><b>3</b><h3 data-i18n="how3.title"></h3><p data-i18n="how3.text"></p></div>
       </div>
     </div>
   </section>
 
-  <section id="almashuv" class="alt">
-    <div class="wrap">
-      <div class="head">
-        <span class="eyebrow" data-i18n="ex.eyebrow"></span>
-        <h2 data-i18n="ex.title"></h2>
-        <p data-i18n="ex.subtitle"></p>
-      </div>
-      <div class="grid">
-        <div class="card">
-          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 13h18M12 8S10 3 7.5 4.5 8 8 12 8zm0 0s2-5 4.5-3.5S16 8 12 8z"/></svg></div>
-          <h3 data-i18n="ex.c1.t"></h3>
-          <p data-i18n="ex.c1.b"></p>
-        </div>
-        <div class="card">
-          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/></svg></div>
-          <h3 data-i18n="ex.c2.t"></h3>
-          <p data-i18n="ex.c2.b"></p>
-        </div>
-        <div class="card">
-          <div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></div>
-          <h3 data-i18n="ex.c3.t"></h3>
-          <p data-i18n="ex.c3.b"></p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="qanday-ishlaydi">
-    <div class="wrap">
-      <div class="head">
-        <span class="eyebrow" data-i18n="how.eyebrow"></span>
-        <h2 data-i18n="how.title"></h2>
-      </div>
-      <div class="grid steps">
-        <div class="card"><h3 data-i18n="how.s1.t"></h3><p data-i18n="how.s1.b"></p></div>
-        <div class="card"><h3 data-i18n="how.s2.t"></h3><p data-i18n="how.s2.b"></p></div>
-        <div class="card"><h3 data-i18n="how.s3.t"></h3><p data-i18n="how.s3.b"></p></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="cta-section">
-    <div class="wrap">
+  <section class="fin">
+    <div class="in">
+      <h2 data-i18n="cta.title"></h2>
+      <p data-i18n="cta.body"></p>
       <div class="cta">
-        <h2 data-i18n="cta.title"></h2>
-        <p data-i18n="cta.body"></p>
-        <a class="btn" href="https://app.shelfiee.uz" rel="noopener"><span data-i18n="cta.button"></span> →</a>
+        <a class="btn gold" href="https://app.shelfiee.uz?ref=landing-footer" rel="noopener"><span data-i18n="cta.primary"></span> →</a>
+        <a class="btn ghost" href="https://play.google.com/store/apps/details?id=uz.homelibrary.app" rel="noopener" data-i18n="cta.google"></a>
       </div>
     </div>
   </section>
@@ -252,7 +171,7 @@
 </main>
 
 <footer id="boglanish">
-  <div class="wrap footer-grid">
+  <div class="in footer-grid">
     <div class="footer-brand">
       <a class="brand" href="#top"><img src="/assets/icon-128.png" alt="">Shelfiee</a>
       <p data-i18n="footer.tagline"></p>
@@ -261,9 +180,9 @@
       <div class="footer-col">
         <h4 data-i18n="footer.appHeading"></h4>
         <ul>
-          <li><a href="#kutubxona" data-i18n="nav.library"></a></li>
-          <li><a href="#mutolaa" data-i18n="nav.reading"></a></li>
-          <li><a href="#almashuv" data-i18n="nav.exchange"></a></li>
+          <li><a href="#features" data-i18n="nav.features"></a></li>
+          <li><a href="#year" data-i18n="nav.year"></a></li>
+          <li><a href="#how" data-i18n="nav.how"></a></li>
           <li><a href="https://app.shelfiee.uz" rel="noopener" data-i18n="footer.openApp"></a></li>
         </ul>
       </div>
@@ -282,12 +201,12 @@
       </div>
     </div>
   </div>
-  <div class="wrap footer-bottom">
-    <span>© <span id="year"></span> Shelfiee</span>
+  <div class="in footer-bottom">
+    <span>© <span id="year-now"></span> Shelfiee</span>
     <span data-i18n="footer.location"></span>
   </div>
 </footer>
 
-<script src="/assets/main.js" defer></script>
+<script src="/assets/main.js"></script>
 </body>
 </html>

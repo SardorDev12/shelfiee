@@ -6,9 +6,9 @@ as `admin/README.md`: a separate deploy means a change or an outage on one
 side never touches the others.
 
 - **No build step.** Plain HTML/CSS/JS — `public/index.html`,
-  `public/assets/styles.css`, `public/assets/main.js` (mobile-nav toggle,
-  footer year, the language switcher, and the theme toggle),
-  `public/assets/theme-init.js` (see below). No framework, no
+  `public/assets/styles.css`, `public/assets/main.js` (footer year, the
+  language switcher, the translations, and the small decorative pictures
+  that are drawn by script). No framework, no
   `npm install`, nothing to compile. The root `tsconfig.json`/
   `vitest.config.ts` don't reach into this folder, same as `admin/`.
 - **No backend.** No Supabase calls, no forms that submit anywhere — every
@@ -18,14 +18,16 @@ side never touches the others.
   `favicon.png` are the real app icon (`assets/images/icon.png` at the repo
   root), resized down for web use — not redrawn, so the landing page and
   the app it's advertising actually look like the same product.
-- **Same palette and voice as the app.** Colors are `src/theme/tokens.ts`'s
-  current light/dark palette (white and Chrome-grey with forest green and a
-  gold accent), copied by value rather than imported — this folder has no
-  build step to resolve a TS import through. Type is Inter. Sections follow the
-  app: Library, Reading (timer, streak, stats, year story), Friends, Exchange.
-  The three phone screens in the hero are drawn in HTML/CSS, not screenshots.
-  No inline `style=` attributes anywhere (the CSP forbids them), so every size
-  is a class.
+- **One bold look, taken from the app's year story.** Deep green, coral,
+  orange, purple, blue and gold, with a heavy display face (Bricolage
+  Grotesque) over Inter. The page sets every colour itself, so it looks the
+  same whatever the visitor's system theme is; there is no light/dark switch.
+  The phone screens in the hero and the feature tiles are drawn in HTML/CSS
+  (and by `main.js`), not screenshots. No inline `style=` attributes anywhere
+  (the CSP forbids them): sizes and colours are classes, or `element.style`
+  from `main.js`, which the CSP allows. The links to the app carry
+  `?ref=landing-hero`, `landing-year` or `landing-footer`, which the app saves
+  at sign-up (see the Sign-up sources page in the admin panel).
 - **Uzbek, Russian, and English**, matching the app's own three languages.
   `main.js` holds a flat `STRINGS` dictionary and swaps `textContent`/
   attributes on every `[data-i18n]`/`[data-i18n-attr]` element in
@@ -33,18 +35,8 @@ side never touches the others.
   don't need one. **Uzbek is the default for every first-time visitor**,
   deliberately not sniffed from `navigator.language` — this is the launch
   market's own site, not a generic international one. A visitor's choice
-  via the `UZ`/`RU`/`EN` buttons in the nav is remembered in `localStorage`
+  via the language menu in the nav is remembered in `localStorage`
   from then on.
-- **Light and dark mode**, light by default. The CSS variables carry a full
-  dark palette (same tokens as the app), applied only via an explicit
-  `data-theme="dark"` attribute — deliberately **not** driven by
-  `prefers-color-scheme`, so a visitor's OS-level dark mode doesn't change
-  what a first-time visitor sees. `main.js`'s sun/moon toggle sets that
-  attribute and remembers the choice in `localStorage`.
-  `assets/theme-init.js` is loaded synchronously in `<head>`, before
-  `styles.css`, purely to apply a *returning* visitor's stored choice
-  before first paint — without it, someone who chose dark previously would
-  see a flash of light mode before JS caught up.
 
 ## Local preview
 
