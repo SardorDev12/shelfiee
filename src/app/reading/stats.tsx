@@ -39,8 +39,6 @@ const HERO_BG = '#17493B';
 const GOLD = '#E2C37C';
 const INK_ON_GOLD = '#2A2108';
 const BLUE = '#2358C4';
-const CORAL = '#EE4B5A';
-const STREAK_BG = '#E5602A';
 const GOAL_BG = '#5A3FC4';
 const GENRE_COLORS = ['#6D4BD8', '#2E6FE0', '#E5602A', '#EE4B5A', '#2B9A6E', '#D99A2B'];
 /** Books per page in the "books read" list. */
@@ -137,7 +135,7 @@ export default function ReadingStatsScreen() {
 
   const [yearPickerOpen, setYearPickerOpen] = useState(false);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
-  const [bestReadsOpen, setBestReadsOpen] = useState(false);
+  const [allBooksOpen, setAllBooksOpen] = useState(false);
 
   if (isPending) {
     return (
@@ -158,7 +156,8 @@ export default function ReadingStatsScreen() {
   function chartLabel(bucketStart: Date): string {
     if (period === 'all' || period === 'year') return period === 'all' ? String(bucketStart.getFullYear()) : formatMonthShort(bucketStart, locale);
     if (period === 'week') return formatWeekdayNarrow(bucketStart, locale);
-    return String(bucketStart.getDate());
+    const weekEnd = new Date(Math.min(bucketStart.getTime() + 6 * 86_400_000, periodStats.end.getTime()));
+    return `${bucketStart.getDate()}–${weekEnd.getDate()}`;
   }
 
   // The longer name of a bucket, shown above the chart while it is tapped.
@@ -181,13 +180,6 @@ export default function ReadingStatsScreen() {
       ? t('reading.timer.hoursMinutes', { hours: timeParts.hours, minutes: timeParts.minutes })
       : t('reading.timer.minutesShort', { count: timeParts.minutes });
 
-  const compareLine = (() => {
-    if (period === 'all') return t('reading.statsAllTimeNote');
-    if (previousPages <= 0) return null;
-    const diff = Math.abs(periodStats.pagesRead - previousPages);
-    return t(periodStats.pagesRead >= previousPages ? 'reading.statsMoreThanBefore' : 'reading.statsLessThanBefore', { prev: formatCount(previousPages), diff: formatCount(diff) });
-  })();
-
   const categoryEntries = categoryOptions
     .map((option) => ({ ...option, count: categoryCounts?.[option.value] ?? 0 }))
     .filter((option) => option.count > 0)
@@ -195,14 +187,12 @@ export default function ReadingStatsScreen() {
   const maxCategoryCount = Math.max(1, ...categoryEntries.map((c) => c.count));
 
   const offerYear = reviewYearToOffer(library ?? []);
-  const hasRatings = periodStats.finishedBooks.some((entry) => entry.rating != null);
 
   const heroBlock = (
     <HeroStats
       label={selected ? bucketTitle(selected.bucketStart) : t('reading.statsPagesTile')}
       value={selected ? selected.pages : periodStats.pagesRead}
       change={selected ? null : period === 'all' ? null : pagesChange}
-      compareLine={selected ? null : compareLine}
       buckets={periodStats.chart}
       values={values}
       selected={selectedBucket}
@@ -218,17 +208,9 @@ export default function ReadingStatsScreen() {
     />
   );
 
-  const consistencyBlock = <StreakGoalTiles streak={streak} />;
+  const consistencyBlock = <StreakGoalTile streak={streak} period={period} start={periodStats.start} end={periodStats.end} pagesLog={pagesLog ?? []} />;
 
-  const booksBlock = (
-    <ReadBooksCard
-      books={periodStats.finishedBooks}
-      periodLabel={navLabel()}
-      page={listPage}
-      onPage={setListPage}
-      onOpen={(id) => router.push(`/book/${id}`)}
-    />
-  );
+  const booksBlock = <BooksShelf books={periodStats.finishedBooks} onSeeAll={() => setAllBooksOpen(true)} onOpen={(id) => router.push(`/book/${id}`)} />;
 
   const libraryBlock = (
     <Block bg={BLUE} glowA="#5B8FF0" radius={theme.radius.xl} padding={theme.spacing.lg}>
@@ -275,19 +257,6 @@ export default function ReadingStatsScreen() {
           ))}
         </View>
       </Card>
-    ) : null;
-
-  const bestReadsBlock =
-    hasRatings && period !== 'week' ? (
-      <Block bg={CORAL} glowA="#F4793F" radius={theme.radius.xl} padding={0} onPress={() => setBestReadsOpen(true)} label={t('reading.statsBestReads')} style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md, paddingVertical: theme.spacing.md, paddingHorizontal: theme.spacing.lg }}>
-        <View style={{ width: 38, height: 38, borderRadius: theme.radius.pill, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="star" size={18} color={CORAL} />
-        </View>
-        <Text variant="bodyStrong" style={{ flex: 1, color: '#FFFFFF', fontSize: 17 }}>
-          {t('reading.statsBestReads')}
-        </Text>
-        <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
-      </Block>
     ) : null;
 
   const columnWidth = { width: '100%', maxWidth: contentWidths[isWide ? 'detail' : 'page'], alignSelf: 'center', paddingHorizontal: pagePadding } as const;
@@ -352,7 +321,6 @@ export default function ReadingStatsScreen() {
               <View style={{ flex: 1.15, minWidth: 0, gap: theme.spacing.lg }}>
                 {heroBlock}
                 {consistencyBlock}
-                {bestReadsBlock}
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: theme.spacing.lg }}>
                 {booksBlock}
@@ -367,7 +335,6 @@ export default function ReadingStatsScreen() {
               {booksBlock}
               {libraryBlock}
               {categoriesBlock}
-              {bestReadsBlock}
             </View>
           )}
         </View>
@@ -397,7 +364,19 @@ export default function ReadingStatsScreen() {
         }}
       />
 
-      <BestReadsSheet visible={bestReadsOpen} onClose={() => setBestReadsOpen(false)} books={periodStats.finishedBooks} />
+      <Sheet visible={allBooksOpen} onClose={() => setAllBooksOpen(false)} title={t('reading.statsReadBooks')}>
+        <ReadBooksCard
+          bare
+          books={periodStats.finishedBooks}
+          periodLabel={navLabel()}
+          page={listPage}
+          onPage={setListPage}
+          onOpen={(id) => {
+            setAllBooksOpen(false);
+            router.push(`/book/${id}`);
+          }}
+        />
+      </Sheet>
     </View>
   );
 }
@@ -503,7 +482,6 @@ function HeroStats({
   label,
   value,
   change,
-  compareLine,
   buckets,
   values,
   selected,
@@ -517,7 +495,6 @@ function HeroStats({
   label: string;
   value: number;
   change: number | null;
-  compareLine: string | null;
   buckets: { bucketStart: Date }[];
   values: number[];
   selected: number | null;
@@ -554,11 +531,6 @@ function HeroStats({
             </View>
           ) : null}
         </View>
-        {compareLine ? (
-          <Text variant="caption" style={{ color: ink, opacity: 0.75 }}>
-            {compareLine}
-          </Text>
-        ) : null}
       </View>
 
       {empty ? (
@@ -629,39 +601,154 @@ function HeroStats({
   );
 }
 
-/** Two tiles: the streak (orange) and the days this month the daily goal was reached (purple), with the last week as dots. */
-function StreakGoalTiles({ streak }: { streak: { current: number; longest: number } }) {
+/**
+ * One purple tile: the current streak on top, then the days of the browsed period as a grid of cells —
+ * grey = not read, green = read, green with a tick = the daily goal reached. The longer the period, the
+ * smaller the cells; "all" is just the number of goal days.
+ */
+function StreakGoalTile({ streak, period, start, end, pagesLog }: {
+  streak: { current: number; longest: number };
+  period: PeriodType;
+  start: Date;
+  end: Date;
+  pagesLog: { date: string; pages: number }[];
+}) {
   const theme = useTheme();
   const { t } = useI18n();
   const log = useMinutesLog();
   const goal = useDailyGoal();
 
+  const readDates = useMemo(() => new Set(pagesLog.filter((entry) => entry.pages > 0).map((entry) => entry.date.slice(0, 10))), [pagesLog]);
   const today = new Date();
-  const monthDays = today.getDate();
-  const goalDays = Array.from({ length: monthDays }, (_, i) => log[dayKey(new Date(today.getFullYear(), today.getMonth(), i + 1))] ?? 0).filter((m) => m >= goal).length;
-  // The last seven days, oldest first; lit when the goal was reached.
-  const lastWeek = Array.from({ length: 7 }, (_, i) => (log[dayKey(new Date(today.getFullYear(), today.getMonth(), monthDays - 6 + i))] ?? 0) >= goal);
+  today.setHours(0, 0, 0, 0);
+
+  // Every day of the period that has started (a week always shows all seven).
+  const days: { key: string; state: 0 | 1 | 2 }[] = [];
+  const first = new Date(period === 'all' ? new Date(2000, 0, 1) : start);
+  first.setHours(0, 0, 0, 0);
+  const last = period === 'week' ? new Date(end) : new Date(Math.min(end.getTime(), today.getTime()));
+  const cursor = new Date(first);
+  let goalDays = 0;
+  if (period === 'all') {
+    for (const [key, minutes] of Object.entries(log)) if (minutes >= goal) goalDays += 1;
+  } else {
+    while (cursor <= last) {
+      const key = dayKey(cursor);
+      const minutes = log[key] ?? 0;
+      const state = minutes >= goal ? 2 : minutes > 0 || readDates.has(key) ? 1 : 0;
+      if (state === 2) goalDays += 1;
+      days.push({ key, state });
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  }
+
+  const count = days.length;
+  const cols = period === 'week' ? 7 : period === 'month' ? Math.max(1, Math.ceil(count / 4)) : 40;
+  const gap = period === 'week' ? 5 : period === 'month' ? 3 : 2;
+  const cellRadius = period === 'week' ? 7 : period === 'month' ? 4 : 2;
+  const rows = Math.ceil(count / cols) || 1;
+  const white = { color: '#FFFFFF' } as const;
+  const daysText = (n: number) => t('reading.statsDays', { count: n });
 
   return (
-    <View style={{ flexDirection: 'row', gap: theme.spacing.md }}>
-      <Block bg={STREAK_BG} glowA="#FF9A5C" radius={theme.radius.xl} padding={theme.spacing.lg} style={{ flex: 1, minHeight: 150, justifyContent: 'space-between' }}>
-        <View>
-          <Text style={{ color: '#FFFFFF', fontSize: 16, lineHeight: 20, fontWeight: '800' }}>{cap(t('reading.statsStreakNow'))}</Text>
-          <Text variant="caption" style={{ color: '#FFFFFF', opacity: 0.88 }}>{`${cap(t('reading.statsStreakBest'))}: ${t('reading.statsDays', { count: streak.longest })}`}</Text>
+    <Block bg={GOAL_BG} glowA="#8F73F0" radius={theme.radius.xl} padding={theme.spacing.lg} style={{ gap: theme.spacing.lg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: theme.spacing.md }}>
+        <View style={{ flexShrink: 1 }}>
+          <Text style={[{ fontSize: 16, lineHeight: 20, fontWeight: '800' }, white]}>{cap(t('reading.statsStreakNow'))}</Text>
+          <Text variant="caption" style={[white, { opacity: 0.88 }]}>{`${cap(t('reading.statsStreakBest'))}: ${daysText(streak.longest)}`}</Text>
         </View>
-        <Text style={{ color: '#FFFFFF', fontSize: 44, lineHeight: 48, fontWeight: '800', letterSpacing: -1 }}>{streak.current}</Text>
-      </Block>
-      <Block bg={GOAL_BG} glowA="#8F73F0" radius={theme.radius.xl} padding={theme.spacing.lg} style={{ flex: 1, minHeight: 150, justifyContent: 'space-between' }}>
-        <View>
-          <Text style={{ color: '#FFFFFF', fontSize: 16, lineHeight: 20, fontWeight: '800' }}>{cap(t('reading.statsGoalDays'))}</Text>
-          <Text variant="caption" style={{ color: '#FFFFFF', opacity: 0.88 }}>{`${goalDays} / ${monthDays}`}</Text>
+        <Text style={[{ fontSize: 44, lineHeight: 48, fontWeight: '800', letterSpacing: -1 }, white]}>{streak.current}</Text>
+      </View>
+
+      {period === 'all' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: theme.spacing.md }}>
+          <View style={{ flexShrink: 1 }}>
+            <Text style={[{ fontSize: 16, lineHeight: 20, fontWeight: '800' }, white]}>{cap(t('reading.statsGoalDays'))}</Text>
+          </View>
+          <Text style={[{ fontSize: 44, lineHeight: 48, fontWeight: '800', letterSpacing: -1 }, white]}>{goalDays}</Text>
         </View>
-        <View style={{ flexDirection: 'row', gap: 5 }}>
-          {lastWeek.map((hit, i) => (
-            <View key={i} style={{ flex: 1, aspectRatio: 1, borderRadius: 7, backgroundColor: hit ? '#FFE08A' : 'rgba(255,255,255,0.3)' }} />
+      ) : (
+        <View style={{ gap: theme.spacing.sm }}>
+          <View>
+            <Text style={[{ fontSize: 16, lineHeight: 20, fontWeight: '800' }, white]}>{cap(t('reading.statsGoalDays'))}</Text>
+            <Text variant="caption" style={[white, { opacity: 0.88 }]}>{`${goalDays} / ${count}`}</Text>
+          </View>
+          <View style={{ gap }}>
+            {Array.from({ length: rows }, (_, r) => (
+              <View key={r} style={{ flexDirection: 'row', gap }}>
+                {Array.from({ length: cols }, (_, c) => {
+                  const day = days[r * cols + c];
+                  if (!day) return <View key={c} style={{ flex: 1 }} />;
+                  return (
+                    <View
+                      key={c}
+                      style={[
+                        { flex: 1, borderRadius: cellRadius, alignItems: 'center', justifyContent: 'center', backgroundColor: day.state ? '#5FB892' : 'rgba(255,255,255,0.3)' },
+                        period === 'month' ? { height: 22 } : { aspectRatio: 1 },
+                      ]}
+                    >
+                      {period === 'week' && day.state === 2 ? <Ionicons name="checkmark" size={14} color="#0E3B2B" /> : null}
+                    </View>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+    </Block>
+  );
+}
+
+/** Books finished in the period as a row of covers with a green check, like "Finished" on the Reading home. */
+function BooksShelf({ books, onSeeAll, onOpen }: { books: LibraryEntry[]; onSeeAll: () => void; onOpen: (id: string) => void }) {
+  const theme = useTheme();
+  const { t } = useI18n();
+  const { pagePadding } = useLayout();
+
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: theme.spacing.sm }}>
+        <Text variant="heading">{`${t('reading.statsReadBooks')} (${books.length})`}</Text>
+        {books.length > 0 ? (
+          <Pressable onPress={onSeeAll} hitSlop={8} accessibilityRole="button">
+            <Text variant="label" color="primary">
+              {t('readers.seeAll')}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {books.length === 0 ? (
+        <Text variant="caption" color="textSubtle" style={{ paddingVertical: theme.spacing.md }}>
+          {t('reading.statsPeriodEmpty')}
+        </Text>
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -pagePadding }}
+          contentContainerStyle={{ paddingHorizontal: pagePadding, paddingVertical: 6, gap: theme.spacing.md }}
+        >
+          {books.slice(0, 12).map((entry) => (
+            <Pressable key={entry.id} onPress={() => onOpen(entry.id)} accessibilityRole="button" accessibilityLabel={entry.title} style={({ pressed }) => [{ width: 88 }, pressed && { opacity: 0.7 }]}>
+              <View style={{ borderRadius: theme.radius.sm, ...theme.shadow.raised }}>
+                <BookCover uri={entry.cover_url} title={entry.title} authors={entry.authors} width={88} radius={theme.radius.sm} />
+                <View style={{ position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: '#1F7A5C', alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+                </View>
+              </View>
+              <Text variant="caption" numberOfLines={2} style={{ fontWeight: '600', marginTop: 6 }}>
+                {entry.title}
+              </Text>
+              {entry.authors.length > 0 ? (
+                <Text variant="micro" color="textSubtle" numberOfLines={1}>
+                  {formatAuthors(entry.authors)}
+                </Text>
+              ) : null}
+            </Pressable>
           ))}
-        </View>
-      </Block>
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -673,7 +760,9 @@ function ReadBooksCard({
   page,
   onPage,
   onOpen,
+  bare = false,
 }: {
+  bare?: boolean;
   books: LibraryEntry[];
   periodLabel: string;
   page: number;
@@ -719,9 +808,10 @@ function ReadBooksCard({
     </Pressable>
   );
 
+  const Wrapper = bare ? View : Card;
   return (
-    <Card style={{ borderRadius: theme.radius.xl }}>
-      <CardTitle title={t('reading.statsReadBooks')} note={`${periodLabel} · ${t('reading.statsBooksCount', { count: books.length })}`} />
+    <Wrapper style={bare ? undefined : { borderRadius: theme.radius.xl }}>
+      {bare ? <Text variant="caption" color="textMuted" style={{ marginBottom: theme.spacing.sm }}>{`${periodLabel} · ${t('reading.statsBooksCount', { count: books.length })}`}</Text> : <CardTitle title={t('reading.statsReadBooks')} note={`${periodLabel} · ${t('reading.statsBooksCount', { count: books.length })}`} />}
       {slice.length === 0 ? (
         <Text variant="caption" color="textSubtle" style={{ textAlign: 'center', paddingVertical: theme.spacing.lg }}>
           {t('reading.statsPeriodEmpty')}
@@ -781,7 +871,7 @@ function ReadBooksCard({
           </View>
         </View>
       ) : null}
-    </Card>
+    </Wrapper>
   );
 }
 
@@ -939,54 +1029,6 @@ function MonthPickerSheet({
             );
           })}
         </View>
-      </View>
-    </Sheet>
-  );
-}
-
-function BestReadsSheet({ visible, onClose, books }: { visible: boolean; onClose: () => void; books: LibraryEntry[] }) {
-  const { t, locale } = useI18n();
-  const theme = useTheme();
-  const router = useRouter();
-
-  const sorted = books.filter((entry) => entry.rating != null).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
-
-  return (
-    <Sheet visible={visible} onClose={onClose} title={t('reading.statsBestReads')}>
-      <View style={{ gap: theme.spacing.sm }}>
-        {sorted.map((entry) => (
-          <Pressable
-            key={entry.id}
-            onPress={() => {
-              onClose();
-              router.push(`/book/${entry.id}`);
-            }}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              {
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: theme.spacing.md,
-                borderRadius: theme.radius.md,
-                padding: theme.spacing.sm,
-              },
-              pressed && { backgroundColor: theme.colors.surfaceSunken },
-            ]}
-          >
-            <BookCover uri={entry.cover_url} title={entry.title} width={40} radius={theme.radius.sm} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="bodyStrong" numberOfLines={1}>
-                {entry.title}
-              </Text>
-              {entry.date_finished ? (
-                <Text variant="caption" color="textSubtle">
-                  {formatDate(entry.date_finished, locale)}
-                </Text>
-              ) : null}
-              {entry.rating ? <Rating value={entry.rating} readOnly size={14} /> : null}
-            </View>
-          </Pressable>
-        ))}
       </View>
     </Sheet>
   );
