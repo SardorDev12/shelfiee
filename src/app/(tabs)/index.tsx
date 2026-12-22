@@ -10,6 +10,8 @@ import { useYearSeen } from '@/features/yearReview/seen';
 import { reviewYearToOffer } from '@/lib/yearInReview';
 import { PillButton, ReaderRow } from '@/components/ReaderRow';
 import { Avatar } from '@/components/ui';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { plannedForYear } from '@/lib/plannedYear';
 import { useCoReading } from '@/features/partners/useCoReading';
 import { readerIsReading, useCoInvites, useFriendRequests, useFriends, useReadersNow } from '@/lib/queries/partners';
 import { ProgressRing } from '@/components/ProgressRing';
@@ -70,6 +72,12 @@ export default function ReadingTrackerScreen() {
     [library]
   );
   const finishedThisYear = useMemo(() => computeReadingStats(library ?? []).finished.year, [library]);
+  // The covers on the yearly-goal tile: what was finished this year (oldest first), then the books planned for it.
+  const finishedYearEntries = useMemo(
+    () => [...finished].filter((entry) => entry.date_finished && new Date(entry.date_finished).getFullYear() === new Date().getFullYear()).reverse(),
+    [finished]
+  );
+  const plannedEntries = useMemo(() => plannedForYear(library ?? [], new Date().getFullYear()), [library]);
   const reportScrollTop = useMemo(() => scrollTopReporter('index'), []);
   // The year-in-review card sits on top of this tab until it has been watched; after that it lives only on the stats page.
   const offerYear = useMemo(() => reviewYearToOffer(library ?? []), [library]);
@@ -78,59 +86,56 @@ export default function ReadingTrackerScreen() {
 
   if (isPending) return <ScreenSkeleton />;
 
+  const year = new Date().getFullYear();
+
   return (
     <View style={[styles.fill, styles.center, { backgroundColor: theme.colors.background, paddingTop: insets.top }]}>
       <View style={[styles.fill, { width: '100%', maxWidth: maxContentWidth }]}>
-        <View style={{ paddingHorizontal: pagePadding, paddingTop: theme.spacing.md, alignItems: 'flex-start' }}>
-          <ReadersNowPill />
-        </View>
-        <View style={[styles.header, { paddingHorizontal: pagePadding, paddingTop: theme.spacing.sm }]}>
-          <Text variant="display" style={{ flex: 1 }}>
-            {t('reading.title')}
-          </Text>
-          <PeopleButton />
-          <Pressable
-            onPress={() => router.push('/reading/stats')}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={t('reading.statsTitle')}
-            style={({ pressed }) => [
-              styles.iconButton,
-              { backgroundColor: theme.colors.surfaceRaised, borderColor: theme.colors.border },
-              pressed && { opacity: 0.6 },
-            ]}
-          >
-            <Ionicons name="stats-chart-outline" size={20} color={theme.colors.text} />
-          </Pressable>
-        </View>
-
-        {inProgress.length > 0 ? (
-          <FlatList
-            data={[]}
-            showsVerticalScrollIndicator={false}
-            renderItem={() => null}
-            onScroll={reportScrollTop}
-            scrollEventThrottle={16}
-            contentContainerStyle={{ paddingHorizontal: pagePadding, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing['2xl'] }}
-            ListHeaderComponent={
-              <View style={[styles.column, { gap: theme.spacing.lg }]}>
-                {showYear ? <YearBanner year={offerYear} /> : null}
-                <CoInviteCards />
-                <ReadingTabRow count={inProgress.length} />
-                <ReadingCarousel entries={inProgress} onUpdate={setActiveEntry} />
-                {/* Extra space above, so the book and its buttons read as one block apart from the goals. */}
-                <View style={{ marginTop: theme.spacing.lg }}>
-                  <DailyGoalCard />
+        <FlatList
+          data={[]}
+          showsVerticalScrollIndicator={false}
+          renderItem={() => null}
+          onScroll={reportScrollTop}
+          scrollEventThrottle={16}
+          contentContainerStyle={{ paddingHorizontal: pagePadding, paddingTop: theme.spacing.md, paddingBottom: theme.spacing['2xl'] }}
+          ListHeaderComponent={
+            <View style={[styles.column, { gap: theme.spacing.lg }]}>
+              <View>
+                <View style={styles.header}>
+                  <Greeting />
+                  <StreakPill />
+                  <PeopleButton />
+                  <Pressable
+                    onPress={() => router.push('/reading/stats')}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('reading.statsTitle')}
+                    style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.colors.surfaceRaised, borderColor: theme.colors.border }, pressed && { opacity: 0.6 }]}
+                  >
+                    <Ionicons name="stats-chart-outline" size={20} color={theme.colors.text} />
+                  </Pressable>
                 </View>
-                <YearGoalCard done={finishedThisYear} />
-                <FinishedShelf entries={finished} />
-                <FriendsNow />
+                <View style={{ alignItems: 'flex-start', marginTop: theme.spacing.sm }}>
+                  <ReadersNowPill />
+                </View>
               </View>
-            }
-          />
-        ) : (
-          <EmptyReading onPick={() => goToTab('library')} />
-        )}
+
+              {showYear ? <YearBanner year={offerYear} /> : null}
+              <CoInviteCards />
+
+              {inProgress.length > 0 ? <HeroCarousel entries={inProgress} onUpdate={setActiveEntry} /> : <EmptyHero onPick={() => goToTab('library')} />}
+
+              <View style={{ flexDirection: 'row', gap: theme.spacing.md }}>
+                <DailyGoalTile />
+                <StreakTile />
+              </View>
+              <YearGoalTile done={finishedThisYear} year={year} finished={finishedYearEntries} planned={plannedEntries} />
+
+              <FinishedShelf entries={finished} />
+              <FriendsNow />
+            </View>
+          }
+        />
       </View>
 
       <ProgressSheet visible={activeEntry !== null} onClose={() => setActiveEntry(null)} entry={activeEntry} />
@@ -278,28 +283,38 @@ function CoInviteCards() {
   return (
     <View style={{ gap: theme.spacing.sm, marginBottom: theme.spacing.sm }}>
       {invites.map((invite) => (
-        <View
-          key={invite.session_id}
-          style={{ backgroundColor: theme.colors.surfaceRaised, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.lg, padding: theme.spacing.md, gap: theme.spacing.md }}
-        >
+        <Block key={invite.session_id} bg="#2358C4" glowA="#5B8FF0" radius={theme.radius.xl} padding={theme.spacing.lg} style={{ gap: theme.spacing.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>
-            <Avatar uri={invite.host_avatar} name={invite.host_name} size={42} />
+            <Avatar uri={invite.host_avatar} name={invite.host_name} size={44} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text variant="bodyStrong">{t('readers.inviteCard.title', { name: invite.host_name })}</Text>
-              <Text variant="caption" color="textMuted">
+              <Text style={{ fontSize: 17, lineHeight: 21, fontWeight: '800', color: '#FFFFFF' }}>{t('readers.inviteCard.title', { name: invite.host_name })}</Text>
+              <Text variant="caption" style={{ color: 'rgba(255,255,255,0.88)' }}>
                 {t('readers.inviteCard.sub', { minutes: Math.round(invite.duration_sec / 60) })}
               </Text>
             </View>
           </View>
           <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-            <View style={{ flex: 1.3 }}>
-              <Button title={t('readers.join')} size="md" block loading={coReading.busy} onPress={() => void coReading.acceptInvite(invite.session_id)} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Button title={t('readers.inviteCard.later')} variant="secondary" size="md" block onPress={() => setHidden((current) => [...current, invite.session_id])} />
-            </View>
+            <Pressable
+              disabled={coReading.busy}
+              onPress={() => void coReading.acceptInvite(invite.session_id)}
+              accessibilityRole="button"
+              style={({ pressed }) => [{ flex: 1.3, height: 46, borderRadius: 99, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }, (pressed || coReading.busy) && { opacity: 0.7 }]}
+            >
+              <Text variant="bodyStrong" style={{ color: '#1B3F96', fontWeight: '800' }}>
+                {t('readers.join')}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setHidden((current) => [...current, invite.session_id])}
+              accessibilityRole="button"
+              style={({ pressed }) => [{ flex: 1, height: 46, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.7 }]}
+            >
+              <Text variant="bodyStrong" style={{ color: '#FFFFFF', fontWeight: '800' }}>
+                {t('readers.inviteCard.later')}
+              </Text>
+            </Pressable>
           </View>
-        </View>
+        </Block>
       ))}
     </View>
   );
@@ -348,31 +363,6 @@ function FriendsNow() {
   );
 }
 
-/** Nothing being read: a small stack of covers and one clear way to pick a book. */
-function EmptyReading({ onPick }: { onPick: () => void }) {
-  const theme = useTheme();
-  const { t } = useI18n();
-  const { pagePadding } = useLayout();
-  const card = { width: 76, height: 114, position: 'absolute' as const, borderRadius: theme.radius.sm };
-
-  return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: pagePadding + 8, paddingBottom: 60, gap: theme.spacing.sm }}>
-      <View style={{ width: 150, height: 140, marginBottom: theme.spacing.md }}>
-        <View style={[card, { left: 4, top: 18, backgroundColor: '#4A4F57', transform: [{ rotate: '-9deg' }] }]} />
-        <View style={[card, { right: 4, top: 18, backgroundColor: '#7A2635', transform: [{ rotate: '9deg' }] }]} />
-        <View style={[card, { left: 37, top: 0, backgroundColor: '#1F5C4A' }]} />
-      </View>
-      <Text variant="heading" style={{ textAlign: 'center' }}>
-        {t('reading.empty')}
-      </Text>
-      <Text variant="body" color="textMuted" style={{ textAlign: 'center' }}>
-        {t('reading.emptyBodyPick')}
-      </Text>
-      <Button title={t('reading.pickBook')} onPress={onPick} style={{ marginTop: theme.spacing.md, alignSelf: 'stretch' }} />
-    </View>
-  );
-}
-
 /** The copy's own page count, if known. */
 function effectiveTotal(entry: LibraryEntry): number | null {
   return entry.page_count;
@@ -385,68 +375,104 @@ function effectivePercent(entry: LibraryEntry): number | null {
   return entry.progress_percent;
 }
 
-/** The reading streak in days. Hidden until there is one. */
-function StreakPill() {
+// ---- The look: the saturated colours of the landing page and the year story ------------------------------------------
+const HERO_BG = '#17493B';
+const GOLD = '#E2C37C';
+const INK_ON_GOLD = '#2A2108';
+const GOAL_BG = '#5A3FC4';
+const STREAK_BG = '#E5602A';
+const YEAR_BG = '#1B4F40';
+const SPINE_COLORS = ['#2B6E58', '#D99A2B', '#33607F', '#7A3E9B', '#B5493A', '#4C8A3C', '#6F5F52', '#1F5B73'];
+function hashText(text: string): number {
+  let hash = 0;
+  for (let i = 0; i < text.length; i += 1) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
+  return hash;
+}
+
+
+/** A saturated block with two soft circles of colour behind its content, the way the landing page's tiles look. */
+function Block({ bg, glowA, glowB, radius, padding, onPress, label, children, style }: {
+  bg: string;
+  glowA?: string;
+  glowB?: string;
+  radius: number;
+  padding: number;
+  onPress?: () => void;
+  label?: string;
+  children: React.ReactNode;
+  style?: object;
+}) {
+  const body = (
+    <View style={[{ backgroundColor: bg, borderRadius: radius, padding, overflow: 'hidden' }, style]}>
+      {glowA ? <View pointerEvents="none" style={{ position: 'absolute', right: -50, top: -60, width: 190, height: 190, borderRadius: 95, backgroundColor: glowA, opacity: 0.4 }} /> : null}
+      {glowB ? <View pointerEvents="none" style={{ position: 'absolute', left: -60, bottom: -80, width: 170, height: 170, borderRadius: 85, backgroundColor: glowB, opacity: 0.22 }} /> : null}
+      {children}
+    </View>
+  );
+  if (!onPress) return body;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [{ flex: 1 }, pressed && { opacity: 0.88 }]}>
+      {body}
+    </Pressable>
+  );
+}
+
+/** "Good evening" and the reader's first name. */
+function Greeting() {
   const theme = useTheme();
   const { t } = useI18n();
+  const { profile, user } = useAuth();
+  const hour = new Date().getHours();
+  const part = hour < 5 ? 'night' : hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
+  const name = (profile?.display_name?.trim() || user?.email?.split('@')[0] || '').split(' ')[0];
+  return (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Text variant="label" color="textMuted">
+        {t(`reading.greeting.${part}`)}
+      </Text>
+      {name ? (
+        <Text numberOfLines={1} style={{ fontSize: 26, lineHeight: 31, fontWeight: '800', letterSpacing: -0.5, color: theme.colors.text }}>
+          {name}
+        </Text>
+      ) : (
+        <Text variant="display" numberOfLines={1}>
+          {t('reading.title')}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** The reading streak, as an orange flame pill in the header. Hidden until there is one. */
+function StreakPill() {
+  const { t } = useI18n();
+  const router = useRouter();
   const { current: streak } = useStreak();
   if (streak <= 0) return null;
   return (
-    <View style={[styles.streak, { backgroundColor: theme.colors.accentSoft, borderRadius: theme.radius.pill, paddingVertical: 6, paddingHorizontal: 11 }]}>
-      <Ionicons name="flame" size={16} color={theme.colors.accent} />
-      <Text variant="label" style={{ color: theme.colors.accentOnSoft, fontWeight: '700' }}>
-        {t('reading.streakDays', { count: streak })}
+    <Pressable
+      onPress={() => router.push('/reading/stats')}
+      accessibilityRole="button"
+      accessibilityLabel={t('reading.streakDays', { count: streak })}
+      style={({ pressed }) => [styles.streak, { backgroundColor: STREAK_BG, borderRadius: 99, paddingVertical: 8, paddingHorizontal: 13, marginRight: 8 }, pressed && { opacity: 0.8 }]}
+    >
+      <Ionicons name="flame" size={16} color="#FFFFFF" />
+      <Text variant="label" style={{ color: '#FFFFFF', fontWeight: '800' }}>
+        {streak}
       </Text>
-    </View>
+    </Pressable>
   );
 }
-
-/** "Oʻqilmoqda 2" with an underline, and the streak on the right. */
-function ReadingTabRow({ count }: { count: number }) {
-  const theme = useTheme();
-  const { t } = useI18n();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
-      <View style={{ paddingVertical: theme.spacing.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-          <Text variant="bodyStrong">{t('status.reading')}</Text>
-          <Text variant="caption" color="textMuted">
-            {count}
-          </Text>
-        </View>
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: -1, height: 3, borderRadius: 2, backgroundColor: theme.colors.text }} />
-      </View>
-      <View style={{ marginLeft: 'auto', paddingBottom: 2 }}>
-        <StreakPill />
-      </View>
-    </View>
-  );
-}
-
-const COVER_GAP = 12;
 
 /**
- * The books being read as big covers you swipe through: the one in the middle
- * is the active book, its title, progress and buttons are shown underneath, the
- * neighbours are smaller and dimmed.
+ * The book being read, big: tilted cover, title, a gold progress bar and one gold "Read" button. With several books
+ * the cards are pages you swipe through, with dots underneath.
  */
-function ReadingCarousel({ entries, onUpdate }: { entries: LibraryEntry[]; onUpdate: (entry: LibraryEntry) => void }) {
+function HeroCarousel({ entries, onUpdate }: { entries: LibraryEntry[]; onUpdate: (entry: LibraryEntry) => void }) {
   const theme = useTheme();
-  const { t } = useI18n();
-  const router = useRouter();
-  const { pagePadding } = useLayout();
-  const scrollRef = useRef<ScrollView>(null);
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState(0);
-
-  const coverWidth = Math.round(Math.min(190, Math.max(120, width * 0.5)));
-  const step = coverWidth + COVER_GAP;
-  const side = Math.max(0, (width - coverWidth) / 2);
   const index = Math.min(active, entries.length - 1);
-  const entry = entries[index];
-  const percent = effectivePercent(entry);
-  const clamped = percent == null ? null : Math.max(0, Math.min(100, percent));
-  const total = effectiveTotal(entry);
 
   // A book finished or removed while the row is on a later one.
   useEffect(() => {
@@ -454,88 +480,124 @@ function ReadingCarousel({ entries, onUpdate }: { entries: LibraryEntry[]; onUpd
   }, [active, entries.length]);
 
   return (
-    <View>
-      {/* The covers run to the screen edges, so the row measures itself without the page padding. */}
-      <View style={{ marginHorizontal: -pagePadding }} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-        {width > 0 ? (
-          <ScrollView
-            ref={scrollRef}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={step}
-            decelerationRate="fast"
-            scrollEventThrottle={16}
-            onScroll={(event) => {
-              const next = Math.max(0, Math.min(entries.length - 1, Math.round(event.nativeEvent.contentOffset.x / step)));
-              if (next !== active) setActive(next);
-            }}
-            contentContainerStyle={{ paddingHorizontal: side, paddingVertical: theme.spacing.md, gap: COVER_GAP, alignItems: 'center' }}
-          >
-            {entries.map((book, i) => {
-              const isActive = i === index;
-              return (
-                <Pressable
-                  key={book.id}
-                  onPress={() => (isActive ? router.push(`/book/${book.id}`) : scrollRef.current?.scrollTo({ x: i * step, animated: true }))}
-                  accessibilityRole="button"
-                  accessibilityLabel={book.title}
-                  style={[
-                    { width: coverWidth, borderRadius: theme.radius.lg, ...theme.shadow.raised, shadowOpacity: isActive ? 0.35 : 0.15, shadowRadius: 16 },
-                    { transform: [{ scale: isActive ? 1 : 0.84 }], opacity: isActive ? 1 : 0.7 },
-                  ]}
-                >
-                  <BookCover uri={book.cover_url} title={book.title} authors={book.authors} width={coverWidth} radius={theme.radius.lg} />
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        ) : (
-          <View style={{ height: 120 }} />
-        )}
-      </View>
-
-      <View style={{ alignItems: 'center', marginTop: theme.spacing.xs }}>
-        <Text variant="heading" numberOfLines={2} style={{ textAlign: 'center' }}>
-          {entry.title}
-        </Text>
-        {entry.authors.length > 0 ? (
-          <Text variant="body" color="textMuted" numberOfLines={1} style={{ textAlign: 'center', marginTop: 2 }}>
-            {formatAuthors(entry.authors)}
-          </Text>
-        ) : null}
-      </View>
-
-      {clamped != null ? (
-        <View style={{ marginTop: theme.spacing.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: clamped }}>
-            <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: theme.colors.surfaceSunken, overflow: 'hidden' }}>
-              <View style={{ height: '100%', width: `${clamped}%`, borderRadius: 4, backgroundColor: theme.colors.primary }} />
+    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      {width > 0 ? (
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={(event) => {
+            const next = Math.max(0, Math.min(entries.length - 1, Math.round(event.nativeEvent.contentOffset.x / width)));
+            if (next !== active) setActive(next);
+          }}
+        >
+          {entries.map((entry) => (
+            <View key={entry.id} style={{ width }}>
+              <HeroCard entry={entry} onUpdate={onUpdate} />
             </View>
-            <Text variant="label" style={{ fontWeight: '700' }}>{`${clamped}%`}</Text>
-          </View>
-          {total && entry.current_page ? (
-            <Text variant="caption" color="textMuted" style={{ textAlign: 'right', marginTop: 4 }}>
-              {`${entry.current_page} / ${total}`}
-            </Text>
-          ) : null}
-        </View>
+          ))}
+        </ScrollView>
       ) : (
-        <Text variant="caption" color="textMuted" style={{ textAlign: 'center', marginTop: theme.spacing.md }}>
-          {t('book.progressEmpty')}
-        </Text>
+        <View style={{ height: 260 }} />
       )}
-
-      <View style={{ flexDirection: 'row', gap: theme.spacing.sm + 2, marginTop: theme.spacing.lg }}>
-        <ReadButton entry={entry} />
-        <PillAction icon="create-outline" label={t('reading.actionUpdate')} accessibilityLabel={t('reading.updateProgress')} onPress={() => onUpdate(entry)} />
-      </View>
+      {entries.length > 1 ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: theme.spacing.md }}>
+          {entries.map((entry, i) => (
+            <View key={entry.id} style={{ height: 7, width: i === index ? 20 : 7, borderRadius: 4, backgroundColor: i === index ? theme.colors.text : theme.colors.borderStrong }} />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
 
-/** One of the two wide pill buttons under the active book. */
-function PillAction({ icon, label, accessibilityLabel, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; accessibilityLabel?: string; onPress: () => void }) {
+function HeroCard({ entry, onUpdate }: { entry: LibraryEntry; onUpdate: (entry: LibraryEntry) => void }) {
   const theme = useTheme();
+  const { t } = useI18n();
+  const router = useRouter();
+  const percent = effectivePercent(entry);
+  const clamped = percent == null ? null : Math.max(0, Math.min(100, percent));
+  const total = effectiveTotal(entry);
+
+  return (
+    <Block bg={HERO_BG} glowA="#5FB892" glowB={GOLD} radius={theme.radius.xl + 4} padding={theme.spacing.lg}>
+      <Pressable onPress={() => router.push(`/book/${entry.id}`)} accessibilityRole="button" accessibilityLabel={entry.title} style={{ flexDirection: 'row', gap: theme.spacing.lg, alignItems: 'center' }}>
+        <View style={{ width: 108, marginLeft: 4, borderRadius: theme.radius.md, transform: [{ rotate: '-3deg' }], ...theme.shadow.raised, shadowOpacity: 0.45, shadowRadius: 18 }}>
+          <BookCover uri={entry.cover_url} title={entry.title} authors={entry.authors} width={108} radius={theme.radius.md} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text variant="micro" style={{ color: GOLD, letterSpacing: 1.6, fontWeight: '800' }}>
+            {t('reading.nowReading').toUpperCase()}
+          </Text>
+          <Text numberOfLines={3} style={{ fontSize: 23, lineHeight: 26, fontWeight: '800', letterSpacing: -0.4, color: '#FFFFFF', marginTop: 4 }}>
+            {entry.title}
+          </Text>
+          {entry.authors.length > 0 ? (
+            <Text variant="caption" numberOfLines={1} style={{ color: 'rgba(255,255,255,0.75)', marginTop: 2 }}>
+              {formatAuthors(entry.authors)}
+            </Text>
+          ) : null}
+          {clamped != null ? (
+            <View style={{ marginTop: theme.spacing.md }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: clamped }}>
+              <View style={{ height: 9, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' }}>
+                <View style={{ height: '100%', width: `${clamped}%`, borderRadius: 5, backgroundColor: GOLD }} />
+              </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 5 }}>
+                <Text variant="caption" style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '700' }}>{`${clamped}%`}</Text>
+                {total && entry.current_page ? (
+                  <Text variant="caption" style={{ color: 'rgba(255,255,255,0.8)' }}>{`${entry.current_page} / ${total}`}</Text>
+                ) : null}
+              </View>
+            </View>
+          ) : (
+            <Text variant="caption" style={{ color: 'rgba(255,255,255,0.75)', marginTop: theme.spacing.md }}>
+              {t('book.progressEmpty')}
+            </Text>
+          )}
+        </View>
+      </Pressable>
+      <View style={{ flexDirection: 'row', gap: theme.spacing.sm + 2, marginTop: theme.spacing.lg }}>
+        <ReadButton entry={entry} />
+        <PillAction tone="ghost" icon="create-outline" label={t('reading.actionUpdate')} accessibilityLabel={t('reading.updateProgress')} onPress={() => onUpdate(entry)} />
+      </View>
+    </Block>
+  );
+}
+
+/** Nothing being read: a green card with a little shelf and one way to pick a book. */
+function EmptyHero({ onPick }: { onPick: () => void }) {
+  const theme = useTheme();
+  const { t } = useI18n();
+  const spines = [
+    { h: 58, color: '#2B6E58' },
+    { h: 78, color: '#D99A2B' },
+    { h: 52, color: '#33607F' },
+    { h: 72, color: '#9B6FD0' },
+  ];
+  return (
+    <Block bg={HERO_BG} glowA="#5FB892" glowB={GOLD} radius={theme.radius.xl + 4} padding={theme.spacing.xl} style={{ alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, borderBottomWidth: 7, borderBottomColor: '#B98A55', paddingHorizontal: 6, marginBottom: theme.spacing.lg }}>
+        {spines.map((spine, i) => (
+          <View key={i} style={{ width: 26, height: spine.h, borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: spine.color }} />
+        ))}
+      </View>
+      <Text style={{ fontSize: 27, lineHeight: 30, fontWeight: '800', letterSpacing: -0.5, color: '#FFFFFF', textAlign: 'center' }}>{t('reading.pickTitle')}</Text>
+      <Text variant="body" style={{ color: 'rgba(255,255,255,0.8)', textAlign: 'center', marginTop: 8, marginBottom: theme.spacing.lg }}>
+        {t('reading.emptyBodyPick')}
+      </Text>
+      <Pressable onPress={onPick} accessibilityRole="button" style={({ pressed }) => [{ alignSelf: 'stretch', height: 54, borderRadius: 99, backgroundColor: GOLD, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.85 }]}>
+        <Text variant="bodyStrong" style={{ color: INK_ON_GOLD, fontWeight: '800' }}>
+          {t('reading.pickBook')}
+        </Text>
+      </Pressable>
+    </Block>
+  );
+}
+
+/** One of the two wide pill buttons under the active book: gold for the main action, a glassy outline for the other. */
+function PillAction({ icon, label, accessibilityLabel, onPress, tone = 'gold' }: { icon: keyof typeof Ionicons.glyphMap; label: string; accessibilityLabel?: string; onPress: () => void; tone?: 'gold' | 'ghost' }) {
+  const gold = tone === 'gold';
   return (
     <Pressable
       onPress={onPress}
@@ -543,13 +605,13 @@ function PillAction({ icon, label, accessibilityLabel, onPress }: { icon: keyof 
       accessibilityLabel={accessibilityLabel ?? label}
       style={({ pressed }) => [
         {
-          flex: 1,
+          flex: gold ? 1.4 : 1,
           minWidth: 0,
           height: 54,
-          borderRadius: theme.radius.pill,
-          backgroundColor: theme.colors.primary,
-          borderBottomWidth: 4,
-          borderBottomColor: theme.colors.primaryHover,
+          borderRadius: 99,
+          backgroundColor: gold ? GOLD : 'rgba(255,255,255,0.15)',
+          borderWidth: gold ? 0 : 1.5,
+          borderColor: 'rgba(255,255,255,0.28)',
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
@@ -558,8 +620,8 @@ function PillAction({ icon, label, accessibilityLabel, onPress }: { icon: keyof 
         pressed && { opacity: 0.85 },
       ]}
     >
-      <Ionicons name={icon} size={20} color={theme.colors.textInverted} />
-      <Text variant="bodyStrong" numberOfLines={1} style={{ color: theme.colors.textInverted }}>
+      <Ionicons name={icon} size={20} color={gold ? INK_ON_GOLD : '#FFFFFF'} />
+      <Text variant="bodyStrong" numberOfLines={1} style={{ color: gold ? INK_ON_GOLD : '#FFFFFF', fontWeight: '800' }}>
         {label}
       </Text>
     </Pressable>
@@ -588,122 +650,125 @@ function ReadButton({ entry }: { entry: LibraryEntry }) {
   );
 }
 
-/** A soft tinted card with a link strip along the bottom (daily goal, yearly goal). */
-function SoftCard({
-  tone,
-  strip,
-  onStrip,
-  children,
-}: {
-  tone: 'primary' | 'gold';
-  strip: string;
-  onStrip: () => void;
-  children: React.ReactNode;
-}) {
-  const theme = useTheme();
-  const dark = theme.scheme === 'dark';
-  const background = tone === 'primary' ? theme.colors.primarySoft : theme.colors.accentSoft;
-  const ink = tone === 'primary' ? theme.colors.primaryOnSoft : theme.colors.accentOnSoft;
-  return (
-    <View style={{ backgroundColor: background, borderRadius: theme.radius.xl, overflow: 'hidden' }}>
-      <View style={{ padding: theme.spacing.lg, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>{children}</View>
-      <Pressable
-        onPress={onStrip}
-        accessibilityRole="button"
-        accessibilityLabel={strip}
-        style={({ pressed }) => [
-          { backgroundColor: dark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)', paddingVertical: theme.spacing.md - 2, paddingHorizontal: theme.spacing.lg, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 4 },
-          pressed && { opacity: 0.7 },
-        ]}
-      >
-        <Text variant="label" style={{ color: ink, fontWeight: '700' }}>
-          {strip}
-        </Text>
-        <Ionicons name="chevron-forward" size={16} color={ink} />
-      </Pressable>
-    </View>
-  );
-}
-
-/** Today's minutes against the daily goal as a ring. The link strip changes the goal. */
-function DailyGoalCard() {
+/** Today's minutes against the daily goal as a ring, on a purple tile. Tapping it changes the goal. */
+function DailyGoalTile() {
   const theme = useTheme();
   const { t } = useI18n();
   const log = useMinutesLog();
   const goal = useDailyGoal();
   const done = minutesToday(log);
   const [editing, setEditing] = useState(false);
-  const ink = theme.colors.primaryOnSoft;
 
   return (
     <>
-      <SoftCard tone="primary" strip={t('reading.dailyGoal.settings')} onStrip={() => setEditing(true)}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text variant="heading" style={{ color: ink }}>
-            {t('reading.dailyGoal.title')}
-          </Text>
-          <Text variant="body" style={{ color: ink, opacity: 0.85 }}>
+      <Block bg={GOAL_BG} glowA="#8E74F0" radius={theme.radius.xl} padding={theme.spacing.lg} onPress={() => setEditing(true)} label={t('reading.dailyGoal.settings')} style={{ minHeight: 168, justifyContent: 'space-between' }}>
+        <View>
+          <Text style={{ fontSize: 17, lineHeight: 21, fontWeight: '800', color: '#FFFFFF' }}>{t('reading.dailyGoal.title')}</Text>
+          <Text variant="caption" style={{ color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
             {done >= goal ? t('reading.dailyGoal.done') : t('reading.dailyGoal.left', { count: goal - done })}
           </Text>
         </View>
-        <ProgressRing size={64} progress={done / goal} color={theme.colors.primary} trackColor={`${theme.colors.primary}33`} thickness={8} segments={32}>
-          <Text style={{ fontSize: 20, lineHeight: 22, fontWeight: '800', color: ink }}>{Math.min(done, 999)}</Text>
-          <Text style={{ fontSize: 9, lineHeight: 11, fontWeight: '600', color: ink, opacity: 0.7 }}>{`/${goal}`}</Text>
-        </ProgressRing>
-      </SoftCard>
+        <View style={{ alignSelf: 'flex-start' }}>
+          <ProgressRing size={76} progress={done / goal} color="#FFE08A" trackColor="rgba(255,255,255,0.25)" thickness={9} segments={36}>
+            <Text style={{ fontSize: 19, lineHeight: 21, fontWeight: '800', color: '#FFFFFF' }}>{Math.min(done, 999)}</Text>
+            <Text style={{ fontSize: 9, lineHeight: 11, fontWeight: '600', color: '#FFFFFF', opacity: 0.8 }}>{`/${goal}`}</Text>
+          </ProgressRing>
+        </View>
+      </Block>
       <GoalSheet visible={editing} onClose={() => setEditing(false)} goal={goal} />
     </>
   );
 }
 
-/** Books finished this year against the yearly goal. The strip opens the page with every slot. */
-function YearGoalCard({ done }: { done: number }) {
+/** The streak on an orange tile: the last two weeks as a grid of days, the days of the current streak lit. */
+function StreakTile() {
   const theme = useTheme();
   const { t } = useI18n();
   const router = useRouter();
-  const year = new Date().getFullYear();
+  const { current, longest } = useStreak();
+  const lit = Math.min(14, current);
+
+  return (
+    <Block bg={STREAK_BG} glowA="#FFB067" radius={theme.radius.xl} padding={theme.spacing.lg} onPress={() => router.push('/reading/stats')} label={t('reading.streakTile')} style={{ minHeight: 168, justifyContent: 'space-between' }}>
+      <View>
+        <Text style={{ fontSize: 17, lineHeight: 21, fontWeight: '800', color: '#FFFFFF' }}>{t('reading.streakTile')}</Text>
+        <Text variant="caption" style={{ color: 'rgba(255,255,255,0.88)', marginTop: 2 }}>
+          {t('reading.streakBest', { count: longest })}
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+        {Array.from({ length: 14 }, (_, i) => (
+          <View key={i} style={{ width: 17, height: 17, borderRadius: 6, backgroundColor: i >= 14 - lit ? '#FFE08A' : 'rgba(255,255,255,0.3)' }} />
+        ))}
+      </View>
+    </Block>
+  );
+}
+
+/**
+ * Books finished this year against the yearly goal, on a wide green tile: the finished covers, then the books planned for
+ * the year dimmed, and the progress bar. Tapping opens the page with every slot (or asks for a goal first).
+ */
+function YearGoalTile({ done, year, finished, planned }: { done: number; year: number; finished: LibraryEntry[]; planned: LibraryEntry[] }) {
+  const theme = useTheme();
+  const { t } = useI18n();
+  const router = useRouter();
   const goal = useYearlyGoal(year);
   const [editing, setEditing] = useState(false);
-  const ink = theme.colors.accentOnSoft;
-  const dark = theme.scheme === 'dark';
-  const spines = [
-    { height: 30, color: theme.colors.primary },
-    { height: 40, color: theme.colors.info },
-    { height: 48, color: theme.colors.accent },
-  ];
+  const plannedShown = planned.slice(0, 3);
+  const finishedShown = finished.slice(-(8 - plannedShown.length));
+  // Small covers: the real picture when there is one, otherwise a plain coloured spine (a title would be unreadable at this size).
+  const cover = (entry: LibraryEntry, dim: boolean) => (
+    <View key={entry.id} style={dim ? { opacity: 0.4 } : undefined}>
+      {entry.cover_url ? (
+        <BookCover uri={entry.cover_url} title={entry.title} authors={entry.authors} width={28} radius={3} />
+      ) : (
+        <View style={{ width: 28, height: 42, borderRadius: 3, backgroundColor: SPINE_COLORS[hashText(entry.title) % SPINE_COLORS.length] }} />
+      )}
+      {dim ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 3, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.8)' }} /> : null}
+    </View>
+  );
 
   return (
     <>
-      <SoftCard
-        tone="gold"
-        strip={goal == null ? t('reading.yearGoal.setAction') : t('reading.yearGoal.view')}
-        onStrip={() => (goal == null ? setEditing(true) : router.push('/reading/yearly-goal'))}
+      <Block
+        bg={YEAR_BG}
+        glowA="#5FB892"
+        glowB={GOLD}
+        radius={theme.radius.xl}
+        padding={theme.spacing.lg}
+        onPress={() => (goal == null ? setEditing(true) : router.push('/reading/yearly-goal'))}
+        label={t('reading.yearGoal.title', { year })}
+        style={{ gap: theme.spacing.md }}
       >
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text variant="heading" style={{ color: ink }}>
-            {t('reading.yearGoal.title', { year })}
-          </Text>
-          {goal == null ? (
-            <Text variant="body" style={{ color: ink, opacity: 0.85 }}>
-              {t('reading.yearGoal.setPrompt')}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>
+          {goal != null ? (
+            <Text style={{ fontSize: 36, lineHeight: 40, fontWeight: '800', color: '#F2DFA6' }}>
+              {done}
+              <Text style={{ fontSize: 16, fontWeight: '700', color: '#F2DFA6', opacity: 0.7 }}>{` / ${goal}`}</Text>
             </Text>
-          ) : (
-            <>
-              <Text variant="body" style={{ color: ink, opacity: 0.9 }}>
-                {t('reading.yearGoal.progress', { done, goal })}
-              </Text>
-              <View style={{ height: 12, borderRadius: 6, backgroundColor: dark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.7)', overflow: 'hidden', marginTop: 4 }}>
-                <View style={{ height: '100%', width: `${Math.min(100, (done / goal) * 100)}%`, borderRadius: 6, backgroundColor: theme.colors.accent }} />
-              </View>
-            </>
-          )}
+          ) : null}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: 17, lineHeight: 21, fontWeight: '800', color: '#FFFFFF' }}>{t('reading.yearGoal.title', { year })}</Text>
+            <Text variant="caption" style={{ color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
+              {goal == null
+                ? t('reading.yearGoal.setPrompt')
+                : `${done >= goal ? t('reading.yearGoal.reached') : t('reading.yearGoal.left', { count: goal - done })}${planned.length > 0 ? ` · ${t('reading.yearGoal.planned', { count: planned.length })}` : ''}`}
+            </Text>
+          </View>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-          {spines.map((spine, index) => (
-            <View key={index} style={{ width: 12, height: spine.height, borderRadius: 2, backgroundColor: spine.color }} />
-          ))}
-        </View>
-      </SoftCard>
+        {goal != null && finishedShown.length + plannedShown.length > 0 ? (
+          <View style={{ flexDirection: 'row', gap: 5 }}>
+            {finishedShown.map((entry) => cover(entry, false))}
+            {plannedShown.map((entry) => cover(entry, true))}
+          </View>
+        ) : null}
+        {goal != null ? (
+          <View style={{ height: 8, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' }}>
+            <View style={{ height: '100%', width: `${Math.min(100, (done / goal) * 100)}%`, borderRadius: 5, backgroundColor: '#EBCB7F' }} />
+          </View>
+        ) : null}
+      </Block>
       <YearGoalSheet visible={editing} onClose={() => setEditing(false)} year={year} goal={goal} />
     </>
   );
