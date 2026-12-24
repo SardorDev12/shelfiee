@@ -58,6 +58,7 @@ export const ru: LocaleCatalogue = {
   'auth.continueWithGoogle': 'Продолжить с Google',
   'auth.continueWithApple': 'Продолжить с Apple',
   'auth.continueWithTelegram': 'Продолжить с Telegram',
+  'auth.telegramWebHint': "На компьютере выберите на странице Telegram «Other login options», чтобы отсканировать QR-код, или войдите по почте.",
   'auth.orUseEmail': 'или по эл. почте',
   'auth.noAccount': 'Ещё нет аккаунта?',
   'auth.haveAccount': 'Уже есть аккаунт?',

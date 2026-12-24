@@ -59,6 +59,7 @@ export const en = {
   'auth.continueWithGoogle': 'Continue with Google',
   'auth.continueWithApple': 'Continue with Apple',
   'auth.continueWithTelegram': 'Continue with Telegram',
+  'auth.telegramWebHint': "On a computer, choose \"Other login options\" on Telegram's page to scan a QR code, or use email.",
   'auth.orUseEmail': 'or use email',
   'auth.noAccount': 'No account yet?',
   'auth.haveAccount': 'Already have an account?',

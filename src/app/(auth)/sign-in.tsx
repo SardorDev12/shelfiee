@@ -1,7 +1,7 @@
 import Ionicons from '@/components/Ionicons';
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { isAppleSignInAvailable, signInWithApple, signInWithOAuth, signInWithTelegram } from '@/features/auth/providers';
 import { useI18n } from '@/lib/i18n';
@@ -96,6 +96,11 @@ export default function SignInScreen() {
               disabled={pending !== null}
               onPress={() => run('telegram', signInWithTelegram)}
             />
+            {Platform.OS === 'web' ? (
+              <Text variant="caption" color="textSubtle" style={{ textAlign: 'center' }}>
+                {t('auth.telegramWebHint')}
+              </Text>
+            ) : null}
           </View>
 
           <View style={styles.separator}>

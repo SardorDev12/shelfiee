@@ -62,6 +62,7 @@ export const uz: LocaleCatalogue = {
   'auth.continueWithGoogle': 'Google orqali davom etish',
   'auth.continueWithApple': 'Apple orqali davom etish',
   'auth.continueWithTelegram': 'Telegram orqali davom etish',
+  'auth.telegramWebHint': "Kompyuterda Telegram sahifasidagi \"Other login options\" orqali QR-kodni skanerlang yoki email orqali kiring.",
   'auth.orUseEmail': 'yoki email bilan',
   'auth.noAccount': 'Hisobingiz yoʻqmi?',
   'auth.haveAccount': 'Hisobingiz bormi?',
