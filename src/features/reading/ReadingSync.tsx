@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { supabase } from '@/lib/supabase';
 
-import { applyRemoteGoal, getDailyGoal, hasChosenGoal, isGoalCacheUsable, markGoalChosen, markGoalConfirmed, markRemoteChecked, setGoalObserver } from './readingGoal';
+import { applyRemoteGoal, getDailyGoal, hasChosenGoal, markGoalChosen, markRemoteChecked, setGoalObserver } from './readingGoal';
 import { applyRemoteMinutes, getMinutesSnapshot, minutesLoaded } from './readingMinutes';
 import { dayKey, clampGoal } from './readingMinutesCalc';
 import {
@@ -185,9 +185,9 @@ export function ReadingSync() {
     }
 
     async function pullGoal(): Promise<void> {
-      // A goal this device already has and that the database confirmed in the last day is used as it is;
-      // changing the goal here updates the database and this copy together.
-      if (state.goalPending !== null || isGoalCacheUsable()) {
+      // A goal this device already has is used as it is, never re-read: changing the goal here updates the
+      // database and this copy together. The database is asked only when this device has no copy.
+      if (state.goalPending !== null || hasChosenGoal()) {
         markRemoteChecked();
         return;
       }
@@ -200,11 +200,6 @@ export function ReadingSync() {
       if (row) {
         markGoalChosen();
         if (clampGoal(row.daily_goal) !== getDailyGoal()) applyRemoteGoal(row.daily_goal);
-        markGoalConfirmed();
-      } else if (hasChosenGoal()) {
-        state.goalPending = getDailyGoal();
-        await save();
-        await flush();
       }
       markRemoteChecked();
     }

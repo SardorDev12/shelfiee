@@ -1,13 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
-import { isGoalCacheFresh } from './goalCache';
 import { clampGoal, DAILY_GOAL_MINUTES } from './readingMinutesCalc';
 
 /** The reader's own daily reading goal in minutes, kept on this device. */
 const STORAGE_KEY = 'reading.goal';
-/** When the database last confirmed this device's copy (ms since epoch). */
-const CHECKED_KEY = 'reading.goal.checkedAt';
 
 let goal = DAILY_GOAL_MINUTES;
 let touched = false;
@@ -15,20 +12,13 @@ let touched = false;
 // or the database has been asked (or the answer is taking too long, e.g. offline).
 let localLoaded = false;
 let remoteChecked = false;
-let checkedAt = 0;
 const listeners = new Set<() => void>();
 
 function emit() {
   listeners.forEach((listener) => listener());
 }
 
-AsyncStorage.getItem(CHECKED_KEY)
-  .then((raw) => {
-    const parsed = Number(raw);
-    if (Number.isFinite(parsed)) checkedAt = Math.max(checkedAt, parsed);
-  })
-  .catch(() => {})
-  .then(() => AsyncStorage.getItem(STORAGE_KEY))
+AsyncStorage.getItem(STORAGE_KEY)
   .then((raw) => {
     if (touched || !raw) return;
     const parsed = Number(raw);
@@ -84,28 +74,11 @@ export function applyRemoteGoal(minutes: number) {
   writeLocal();
 }
 
-/** Replaces this device's copy: the old one is removed first, then the new value and the time are stored. */
+/** Replaces this device's copy: the old one is removed first, then the new value is stored. */
 function writeLocal() {
-  checkedAt = Date.now();
-  AsyncStorage.multiRemove([STORAGE_KEY, CHECKED_KEY])
-    .then(() =>
-      AsyncStorage.multiSet([
-        [STORAGE_KEY, String(goal)],
-        [CHECKED_KEY, String(checkedAt)],
-      ])
-    )
+  AsyncStorage.removeItem(STORAGE_KEY)
+    .then(() => AsyncStorage.setItem(STORAGE_KEY, String(goal)))
     .catch(() => {});
-}
-
-/** The database confirmed (or just received) this device's copy: it is good for another day. */
-export function markGoalConfirmed() {
-  checkedAt = Date.now();
-  AsyncStorage.setItem(CHECKED_KEY, String(checkedAt)).catch(() => {});
-}
-
-/** Whether the device's copy is recent enough to skip asking the database. */
-export function isGoalCacheUsable(): boolean {
-  return touched && isGoalCacheFresh(checkedAt, Date.now());
 }
 
 export function setDailyGoal(minutes: number) {
