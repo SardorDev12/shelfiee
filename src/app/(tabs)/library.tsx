@@ -13,7 +13,7 @@ import { GALLERY_TILE_WIDTH, GALLERY_TILE_WIDTH_WIDE } from '@/components/BookCo
 import { BookTableHeader, BookTableRow } from '@/components/BookTableRow';
 import { useStatusDot } from '@/components/ui/Chip';
 import { plannedYearsOf, type PlannedYearFilter } from '@/lib/plannedYear';
-import { Chip, Divider, EmptyState, ListRow, ScreenSkeleton, Sheet, Text, TextField } from '@/components/ui';
+import { Button, Chip, Divider, EmptyState, ListRow, ScreenSkeleton, Sheet, Text, TextField } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { confirmDialog } from '@/features/dialog/dialog';
 import { openAddBook } from '@/features/add/addFlow';
@@ -717,83 +717,126 @@ export default function LibraryScreen() {
       </Sheet>
 
       <Sheet visible={viewMenuOpen} onClose={() => setViewMenuOpen(false)} title={t('library.viewAndSort')}>
+        {/* Choices apply at once, behind the sheet; it stays open until Done. */}
         <MenuSection label={t('library.viewTitle')} theme={theme} />
-        {VIEW_MODES.map((option) => (
-          <Pressable
-            key={option}
-            onPress={() => {
-              setViewMode(option);
-              // Compact has one more choice (its extra field), so stay open for it.
-              if (option !== 'compact') setViewMenuOpen(false);
-            }}
-            style={({ pressed }) => [
-              styles.sortOption,
-              { paddingVertical: theme.spacing.md },
-              pressed && { backgroundColor: theme.colors.surfaceSunken },
-            ]}
-          >
-            <View style={styles.viewOptionLabel}>
-              <Ionicons
-                name={VIEW_MODE_ICONS[option]}
-                size={20}
-                color={viewMode === option ? theme.colors.primary : theme.colors.textMuted}
-              />
-              <Text variant={viewMode === option ? 'bodyStrong' : 'body'} color={viewMode === option ? 'primary' : 'text'}>
-                {t(VIEW_MODE_LABELS[option])}
-              </Text>
-            </View>
-            {viewMode === option ? <Ionicons name="checkmark" size={20} color={theme.colors.primary} /> : null}
-          </Pressable>
-        ))}
+        <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+          {VIEW_MODES.map((option) => {
+            const selected = viewMode === option;
+            const bar = selected ? MENU_GREEN : theme.colors.textSubtle;
+            return (
+              <Pressable
+                key={option}
+                onPress={() => setViewMode(option)}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [
+                  menuOptionStyle(theme, selected),
+                  { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 10 },
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <View style={{ width: 56, height: 38, justifyContent: 'center' }}>
+                  {option === 'gallery' ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 3 }}>
+                      {Array.from({ length: 6 }, (_, i) => (
+                        <View key={i} style={{ width: 16.6, height: 17.5, borderRadius: 3, backgroundColor: bar }} />
+                      ))}
+                    </View>
+                  ) : (
+                    <View style={{ gap: option === 'list' ? 4 : 2.5 }}>
+                      {Array.from({ length: option === 'list' ? 3 : 5 }, (_, i) => (
+                        <View key={i} style={{ height: option === 'list' ? 9 : 4.5, borderRadius: 3, backgroundColor: bar }} />
+                      ))}
+                    </View>
+                  )}
+                </View>
+                <Text variant="label" style={{ fontWeight: '700', color: theme.colors.text }}>
+                  {t(VIEW_MODE_LABELS[option])}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
         {viewMode === 'compact' ? (
           <>
-            <MenuSection label={t('library.compactField')} hint={t('library.compactFieldHint')} theme={theme} />
-            {COMPACT_FIELDS.map((option) => (
-              <Pressable
-                key={option}
-                onPress={() => {
-                  setCompactField(option);
-                  setViewMenuOpen(false);
-                }}
-                style={({ pressed }) => [
-                  styles.sortOption,
-                  { paddingVertical: theme.spacing.md },
-                  pressed && { backgroundColor: theme.colors.surfaceSunken },
-                ]}
-              >
-                <Text variant={compactField === option ? 'bodyStrong' : 'body'} color={compactField === option ? 'primary' : 'text'}>
-                  {t(`library.field.${option}`)}
-                </Text>
-                {compactField === option ? <Ionicons name="checkmark" size={20} color={theme.colors.primary} /> : null}
-              </Pressable>
-            ))}
+            <MenuSection label={t('library.compactField')} theme={theme} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+              {COMPACT_FIELDS.map((option) => {
+                const selected = compactField === option;
+                return (
+                  <Pressable
+                    key={option}
+                    onPress={() => setCompactField(option)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={({ pressed }) => [
+                      { paddingHorizontal: 14, paddingVertical: 8, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: selected ? MENU_GREEN : theme.colors.border, backgroundColor: selected ? MENU_GREEN : theme.colors.surfaceRaised },
+                      pressed && { opacity: 0.8 },
+                    ]}
+                  >
+                    <Text variant="label" style={{ fontWeight: '700', color: selected ? '#FFFFFF' : theme.colors.text }}>
+                      {t(`library.field.${option}`)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text variant="caption" color="textSubtle" style={{ marginTop: theme.spacing.xs }}>
+              {t('library.compactFieldHint')}
+            </Text>
           </>
         ) : null}
 
         <MenuSection label={t('common.sort')} theme={theme} />
-        {SORTS.map((option) => (
-          <Pressable
-            key={option}
-            onPress={() => {
-              setSort(option);
-              setViewMenuOpen(false);
-            }}
-            style={({ pressed }) => [
-              styles.sortOption,
-              { paddingVertical: theme.spacing.md },
-              pressed && { backgroundColor: theme.colors.surfaceSunken },
-            ]}
-          >
-            <Text variant={sort === option ? 'bodyStrong' : 'body'} color={sort === option ? 'primary' : 'text'}>
-              {t(`library.sort.${option}`)}
-            </Text>
-            {sort === option ? <Ionicons name="checkmark" size={20} color={theme.colors.primary} /> : null}
-          </Pressable>
-        ))}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+          {SORTS.map((option) => {
+            const selected = sort === option;
+            return (
+              <Pressable
+                key={option}
+                onPress={() => setSort(option)}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [
+                  menuOptionStyle(theme, selected),
+                  { width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 12 },
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? MENU_GREEN : theme.colors.surfaceSunken }}>
+                  <Ionicons name={SORT_ICONS[option]} size={14} color={selected ? '#FFFFFF' : theme.colors.textMuted} />
+                </View>
+                <Text variant="label" numberOfLines={2} style={{ flex: 1, fontWeight: '700', color: theme.colors.text }}>
+                  {t(`library.sort.${option}`)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Button title={t('common.done')} block onPress={() => setViewMenuOpen(false)} style={{ marginTop: theme.spacing.lg }} />
       </Sheet>
     </View>
   );
+}
+
+const MENU_GREEN = '#1F5C4A';
+const SORT_ICONS: Record<LibrarySort, keyof typeof Ionicons.glyphMap> = {
+  recent: 'time-outline',
+  title: 'text',
+  author: 'person-outline',
+  finished: 'checkmark-circle-outline',
+};
+
+/** A choice tile of the view and sort sheet: outlined and tinted green when selected. */
+function menuOptionStyle(theme: ReturnType<typeof useTheme>, selected: boolean) {
+  return {
+    borderWidth: 2,
+    borderRadius: theme.radius.lg,
+    borderColor: selected ? MENU_GREEN : theme.colors.border,
+    backgroundColor: selected ? `${MENU_GREEN}24` : theme.colors.surfaceRaised,
+  } as const;
 }
 
 function MenuSection({ label, hint, theme }: { label: string; hint?: string; theme: ReturnType<typeof useTheme> }) {
