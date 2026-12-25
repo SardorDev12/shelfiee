@@ -21,7 +21,7 @@ import { useDailyGoal, setDailyGoal } from '@/features/reading/readingGoal';
 import { minutesToday } from '@/features/reading/readingMinutesCalc';
 import { useStreak } from '@/features/reading/useStreak';
 import { goalRemainingSeconds, overtimeSeconds, useNow, useReadingSession } from '@/features/reading/readingTimer';
-import { formatAuthors } from '@/lib/format';
+import { formatAuthors, formatDate } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { useLibrary } from '@/lib/queries/library';
 import { computeReadingStats } from '@/lib/readingStats';
@@ -432,7 +432,7 @@ const COVER_GAP = 12;
  */
 function ReadingCarousel({ entries, onUpdate }: { entries: LibraryEntry[]; onUpdate: (entry: LibraryEntry) => void }) {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const { pagePadding } = useLayout();
   const scrollRef = useRef<ScrollView>(null);
@@ -513,10 +513,17 @@ function ReadingCarousel({ entries, onUpdate }: { entries: LibraryEntry[]; onUpd
             </View>
             <Text variant="label" style={{ fontWeight: '700' }}>{`${clamped}%`}</Text>
           </View>
-          {total && entry.current_page ? (
-            <Text variant="caption" color="textMuted" style={{ textAlign: 'right', marginTop: 4 }}>
-              {`${entry.current_page} / ${total}`}
-            </Text>
+          {entry.date_started || (total && entry.current_page) ? (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: theme.spacing.md, marginTop: 4 }}>
+              <Text variant="caption" color="textMuted" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {entry.date_started ? t('book.startedOn', { date: formatDate(entry.date_started, locale) }) : ''}
+              </Text>
+              {total && entry.current_page ? (
+                <Text variant="caption" color="textMuted">
+                  {`${entry.current_page} / ${total}`}
+                </Text>
+              ) : null}
+            </View>
           ) : null}
         </View>
       ) : (
