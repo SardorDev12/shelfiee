@@ -312,6 +312,8 @@ export const ru: LocaleCatalogue = {
   'reading.statsCategories': 'Категории',
   'reading.statsFinishedBooks': 'Завершённые книги',
   'reading.statsShowAll': 'Показать все ({{count}})',
+  'reading.finishedNoDate': "Без даты",
+  'reading.yearGoal.heroTitle': "Чтение {{year}}",
   'reading.finishedSubtitle': 'Прочитано книг: {{count}}',
   'reading.finishedPage': 'Страница {{current}} из {{total}}',
   'reading.finishedEmpty': 'Пока нет прочитанных книг',

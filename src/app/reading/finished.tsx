@@ -4,10 +4,13 @@ import { useMemo } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Block } from '@/components/Block';
 import { BookCover } from '@/components/BookCover';
+import { Shelf, SHELF_PADDING } from '@/components/Shelf';
 import { EmptyState, LoadingState, Rating, Text } from '@/components/ui';
 import { BackHeader } from '@/components/ui/BackHeader';
-import { formatAuthors, formatDate } from '@/lib/format';
+import { formatAuthors, formatDate, formatMonthYear } from '@/lib/format';
+import { groupByMonth, totalPages } from '@/lib/booksShare';
 import { useI18n } from '@/lib/i18n';
 import { useLibrary } from '@/lib/queries/library';
 import { usePersistedState } from '@/lib/usePersistedState';
@@ -20,8 +23,9 @@ const GAP = 10;
 const MAX_TILE_WIDTH = 120;
 
 /**
- * Every finished book, newest first, as a grid of covers with a tick or as a
- * list with author, pages, date and rating. The choice is remembered.
+ * Every finished book, newest first and grouped by month: covers standing on
+ * shelves, or a list with author, pages, date and rating. The header block
+ * counts the books and pages. The choice of view is remembered.
  */
 export default function FinishedBooksScreen() {
   const theme = useTheme();
@@ -34,32 +38,32 @@ export default function FinishedBooksScreen() {
     stored === 'grid' || stored === 'list' ? stored : null
   );
 
-  const books = useMemo(
-    () =>
-      (library ?? [])
-        .filter((entry) => entry.reading_status === 'finished')
-        .sort((a, b) => (b.date_finished ?? '').localeCompare(a.date_finished ?? '')),
-    [library]
-  );
+  const groups = useMemo(() => groupByMonth(library ?? []), [library]);
+  const count = useMemo(() => groups.reduce((sum, group) => sum + group.books.length, 0), [groups]);
+  const pages = useMemo(() => totalPages(groups.flatMap((group) => group.books)), [groups]);
 
   const contentWidth = Math.min(width, contentWidths.detail) - pagePadding * 2;
   // Covers stay a sensible size on big screens: more columns instead of bigger books.
-  const columns = view === 'grid' ? Math.max(4, Math.floor((contentWidth + GAP) / (MAX_TILE_WIDTH + GAP))) : 1;
-  const tileWidth = Math.floor((contentWidth - GAP * (columns - 1)) / columns);
+  const innerWidth = contentWidth - SHELF_PADDING * 2;
+  const columns = Math.max(4, Math.floor((innerWidth + GAP) / (MAX_TILE_WIDTH + GAP)));
+  const tileWidth = Math.floor((innerWidth - GAP * (columns - 1)) / columns);
 
   const open = (id: string) => router.push(`/book/${id}`);
 
   const header = (
-    <View style={{ paddingTop: theme.spacing.sm, paddingBottom: theme.spacing.lg, flexDirection: 'row', alignItems: 'flex-end', gap: theme.spacing.md }}>
-      <View style={{ flex: 1, gap: 4 }}>
-        <Text variant="display">{t('reading.statsFinishedBooks')}</Text>
-        {books.length > 0 ? (
-          <Text variant="body" color="textMuted">
-            {t('reading.finishedSubtitle', { count: books.length })}
-          </Text>
-        ) : null}
+    <View style={{ paddingTop: theme.spacing.sm, gap: theme.spacing.md }}>
+      <Block bg="#17493B" glowA="#5FB892" glowB="#E2C37C" radius={theme.radius.xl + 4} padding={theme.spacing.lg} style={{ gap: theme.spacing.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.md }}>
+          <Text style={{ flex: 1, color: '#FFFFFF', fontSize: 28, lineHeight: 32, fontWeight: '800', letterSpacing: -0.8 }}>{t('reading.statsFinishedBooks')}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+          <BigNumber value={count} unit={t('reading.statsBooksUnit')} />
+          {pages > 0 ? <BigNumber value={pages} unit={t('reading.statsPagesUnit')} /> : null}
+        </View>
+      </Block>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: theme.spacing.xs }}>
+        <ViewToggle view={view} onChange={setView} gridLabel={t('library.viewGallery')} listLabel={t('library.viewList')} />
       </View>
-      <ViewToggle view={view} onChange={setView} gridLabel={t('library.viewGallery')} listLabel={t('library.viewList')} />
     </View>
   );
 
@@ -69,19 +73,15 @@ export default function FinishedBooksScreen() {
 
       {isPending ? (
         <LoadingState />
-      ) : books.length === 0 ? (
+      ) : count === 0 ? (
         <View style={{ width: '100%', maxWidth: contentWidths.detail, alignSelf: 'center', paddingHorizontal: pagePadding }}>
           {header}
           <EmptyState icon="checkmark-done-outline" title={t('reading.finishedEmpty')} />
         </View>
       ) : (
         <FlatList
-          // A new key when the column count changes: FlatList cannot change numColumns in place.
-          key={`${view}-${columns}`}
-          data={books}
-          keyExtractor={(entry) => entry.id}
-          numColumns={columns}
-          columnWrapperStyle={columns > 1 ? { gap: GAP } : undefined}
+          data={groups}
+          keyExtractor={(group) => group.key ?? 'none'}
           ListHeaderComponent={header}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{
@@ -90,18 +90,41 @@ export default function FinishedBooksScreen() {
             alignSelf: 'center',
             paddingHorizontal: pagePadding,
             paddingBottom: insets.bottom + theme.spacing['2xl'],
-            gap: columns > 1 ? GAP + 2 : 0,
           }}
-          renderItem={({ item, index }) =>
-            view === 'grid' ? (
-              <GridTile entry={item} width={tileWidth} onPress={() => open(item.id)} />
-            ) : (
-              <ListRow entry={item} first={index === 0} locale={locale} onPress={() => open(item.id)} />
-            )
-          }
+          renderItem={({ item }) => (
+            <View style={{ marginTop: theme.spacing.lg }}>
+              <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.colors.surfaceSunken, borderRadius: theme.radius.pill, paddingHorizontal: 12, paddingVertical: 4, marginBottom: theme.spacing.sm }}>
+                <Text variant="label" style={{ fontWeight: '800' }}>
+                  {item.key ? formatMonthYear(`${item.key}-01`, locale) : t('reading.finishedNoDate')}
+                </Text>
+                <Text variant="label" color="textMuted">
+                  {item.books.length}
+                </Text>
+              </View>
+              {view === 'grid' ? (
+                <Shelf columns={columns} gap={GAP}>
+                  {item.books.map((entry) => (
+                    <GridTile key={entry.id} entry={entry} width={tileWidth} onPress={() => open(entry.id)} />
+                  ))}
+                </Shelf>
+              ) : (
+                item.books.map((entry, index) => <ListRow key={entry.id} entry={entry} first={index === 0} locale={locale} onPress={() => open(entry.id)} />)
+              )}
+            </View>
+          )}
         />
       )}
     </View>
+  );
+}
+
+/** A big number with its unit in a smaller size beside it, white on a colour block. */
+function BigNumber({ value, unit }: { value: number; unit: string }) {
+  return (
+    <Text style={{ color: '#FFFFFF', fontSize: 46, lineHeight: 50, fontWeight: '800', letterSpacing: -1.4 }}>
+      {String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}
+      <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '700', opacity: 0.75, letterSpacing: 0 }}>{` ${unit}`}</Text>
+    </Text>
   );
 }
 
@@ -139,10 +162,10 @@ function GridTile({ entry, width, onPress }: { entry: LibraryEntry; width: numbe
   const theme = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={entry.title} style={({ pressed }) => [{ width }, pressed && { opacity: 0.7 }]}>
-      <View style={{ borderRadius: theme.radius.sm, ...theme.shadow.raised }}>
+      <View style={{ borderRadius: theme.radius.sm, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 6, shadowOffset: { width: 0, height: 5 } }}>
         <BookCover uri={entry.cover_url} title={entry.title} authors={entry.authors} width={width} radius={theme.radius.sm} />
-        <View style={{ position: 'absolute', top: 5, right: 5, width: 20, height: 20, borderRadius: 10, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="checkmark" size={13} color={theme.colors.textInverted} />
+        <View style={{ position: 'absolute', top: 5, right: 5, width: 20, height: 20, borderRadius: 10, backgroundColor: '#1F7A5C', alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="checkmark" size={13} color="#FFFFFF" />
         </View>
       </View>
     </Pressable>

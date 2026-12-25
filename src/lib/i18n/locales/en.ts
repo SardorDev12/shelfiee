@@ -301,6 +301,8 @@ export const en = {
   'reading.statsCategories': 'Categories',
   'reading.statsFinishedBooks': 'Finished books',
   'reading.statsShowAll': 'Show all ({{count}})',
+  'reading.finishedNoDate': "No date",
+  'reading.yearGoal.heroTitle': "{{year}} reading",
   'reading.finishedSubtitle': '{{count}} books read',
   'reading.finishedPage': 'Page {{current}} of {{total}}',
   'reading.finishedEmpty': 'No finished books yet',

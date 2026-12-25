@@ -304,6 +304,8 @@ export const uz: LocaleCatalogue = {
   'reading.statsCategories': 'Kategoriyalar',
   'reading.statsFinishedBooks': 'Tugatilgan kitoblar',
   'reading.statsShowAll': 'Hammasini ko‘rish ({{count}})',
+  'reading.finishedNoDate': "Sanasiz",
+  'reading.yearGoal.heroTitle': "{{year}} o‘qish",
   'reading.finishedSubtitle': '{{count}} ta kitob o‘qilgan',
   'reading.finishedPage': '{{current}} / {{total}}-sahifa',
   'reading.finishedEmpty': 'Hali tugatilgan kitob yo‘q',

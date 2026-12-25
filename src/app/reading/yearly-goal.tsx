@@ -3,11 +3,14 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 
+import { Block } from '@/components/Block';
 import { BookCover } from '@/components/BookCover';
+import { Shelf, SHELF_PADDING } from '@/components/Shelf';
 import { YearGoalSheet } from '@/components/YearGoalSheet';
 import { BackHeader, Button, Card, EmptyState, LoadingState, Screen, Text } from '@/components/ui';
 import { useYearlyGoal } from '@/features/reading/yearlyGoal';
 import { readingPercent } from '@/lib/format';
+import { totalPages } from '@/lib/booksShare';
 import { useI18n } from '@/lib/i18n';
 import { plannedForYear } from '@/lib/plannedYear';
 import { useLibrary } from '@/lib/queries/library';
@@ -40,13 +43,13 @@ export default function YearlyGoalScreen() {
   const planned = useMemo(() => plannedForYear(library ?? [], year), [library, year]);
 
   const columns = isWide ? 6 : 4;
-  const gap = theme.spacing.md;
-  const slotWidth = gridWidth > 0 ? Math.floor((gridWidth - gap * (columns - 1)) / columns) : 0;
+  const gap = 10;
+  const slotWidth = gridWidth > 0 ? Math.floor((gridWidth - SHELF_PADDING * 2 - gap * (columns - 1)) / columns) : 0;
   const done = finished.length;
   // Past the goal every finished book still gets a slot, and so does every planned one, so they show up
   // (dimmed) even when the goal is already reached.
   const slots = Math.max(goal ?? 0, done + planned.length);
-  const reached = goal != null && done >= goal;
+  const pagesRead = totalPages(finished);
   // Planned books follow the finished ones as dimmed covers.
   const plannedShown = planned.length;
 
@@ -55,22 +58,9 @@ export default function YearlyGoalScreen() {
       <BackHeader size="page" label={t('reading.tabLabel')} />
       <Screen size="page" scroll>
         <View style={{ gap: theme.spacing.lg, paddingBottom: theme.spacing.lg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.md }}>
-            <Text variant="display" style={{ flex: 1 }}>
-              {t('reading.yearGoal.title', { year })}
-            </Text>
-            {goal != null ? (
-              <Pressable
-                onPress={() => setEditing(true)}
-                accessibilityRole="button"
-                accessibilityLabel={t('reading.yearGoal.edit')}
-                hitSlop={8}
-                style={({ pressed }) => [{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.6 }]}
-              >
-                <Ionicons name="create-outline" size={20} color={theme.colors.text} />
-              </Pressable>
-            ) : null}
-          </View>
+          {goal == null ? (
+            <Text variant="display">{t('reading.yearGoal.heroTitle', { year })}</Text>
+          ) : null}
 
           {isPending ? (
             <LoadingState />
@@ -81,23 +71,41 @@ export default function YearlyGoalScreen() {
             </>
           ) : (
             <>
-              <View style={{ backgroundColor: theme.colors.accentSoft, borderRadius: theme.radius.xl, padding: theme.spacing.lg, gap: 6 }}>
-                <Text style={{ fontSize: 40, lineHeight: 46, fontWeight: '800', color: theme.colors.accentOnSoft }}>
-                  {done}
-                  <Text style={{ fontSize: 18, fontWeight: '700', color: theme.colors.accentOnSoft, opacity: 0.7 }}>{` / ${goal}`}</Text>
-                </Text>
-                <Text variant="body" style={{ color: theme.colors.accentOnSoft, opacity: 0.9 }}>
-                  {reached ? t('reading.yearGoal.reached') : t('reading.yearGoal.left', { count: goal - done })}
-                  {planned.length > 0 ? ` · ${t('reading.yearGoal.planned', { count: planned.length })}` : ''}
-                </Text>
-                <View style={{ height: 12, borderRadius: 6, backgroundColor: theme.scheme === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.7)', overflow: 'hidden', marginTop: 4 }}>
-                  <View style={{ height: '100%', width: `${Math.min(100, (done / goal) * 100)}%`, borderRadius: 6, backgroundColor: theme.colors.accent }} />
-                  {/* The planned books: a faint stretch after the finished ones. */}
-                  {plannedShown > 0 && done < goal ? (
-                    <View style={{ position: 'absolute', top: 0, bottom: 0, left: `${Math.min(100, (done / goal) * 100)}%`, width: `${Math.min(100 - (done / goal) * 100, (plannedShown / goal) * 100)}%`, backgroundColor: theme.colors.accent, opacity: 0.3 }} />
+              <Block bg="#5A3FC4" glowA="#8F73F0" glowB="#E2C37C" radius={theme.radius.xl + 4} padding={theme.spacing.lg} style={{ gap: theme.spacing.md }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>
+                  <Text style={{ flex: 1, color: '#FFFFFF', fontSize: 28, lineHeight: 32, fontWeight: '800', letterSpacing: -0.8 }} numberOfLines={1}>
+                    {t('reading.yearGoal.heroTitle', { year })}
+                  </Text>
+                  <Pressable
+                    onPress={() => setEditing(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('reading.yearGoal.edit')}
+                    hitSlop={8}
+                    style={({ pressed }) => [{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.6 }]}
+                  >
+                    <Ionicons name="create-outline" size={20} color="#FFFFFF" />
+                  </Pressable>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 46, lineHeight: 50, fontWeight: '800', letterSpacing: -1.4 }}>
+                    {done}
+                    <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '700', opacity: 0.75, letterSpacing: 0 }}>{` / ${goal}`}</Text>
+                  </Text>
+                  {pagesRead > 0 ? (
+                    <Text style={{ color: '#FFFFFF', fontSize: 46, lineHeight: 50, fontWeight: '800', letterSpacing: -1.4 }}>
+                      {String(pagesRead).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}
+                      <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '700', opacity: 0.75, letterSpacing: 0 }}>{` ${t('reading.statsPagesUnit')}`}</Text>
+                    </Text>
                   ) : null}
                 </View>
-              </View>
+                <View style={{ height: 12, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden' }}>
+                  <View style={{ height: '100%', width: `${Math.min(100, (done / goal) * 100)}%`, borderRadius: 6, backgroundColor: '#FFE08A' }} />
+                  {/* The planned books: a faint stretch after the finished ones. */}
+                  {plannedShown > 0 && done < goal ? (
+                    <View style={{ position: 'absolute', top: 0, bottom: 0, left: `${Math.min(100, (done / goal) * 100)}%`, width: `${Math.min(100 - (done / goal) * 100, (plannedShown / goal) * 100)}%`, backgroundColor: '#FFE08A', opacity: 0.35 }} />
+                  ) : null}
+                </View>
+              </Block>
 
               {planned.length > 0 ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.md, alignItems: 'center' }}>
@@ -107,7 +115,9 @@ export default function YearlyGoalScreen() {
                 </View>
               ) : null}
 
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }} onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)}>
+              <View onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)}>
+              {slotWidth > 0 ? (
+              <Shelf columns={columns} gap={gap}>
                 {slotWidth > 0
                   ? Array.from({ length: slots }, (_, index) => {
                       const book = finished[index];
@@ -116,8 +126,8 @@ export default function YearlyGoalScreen() {
                         return (
                           <Pressable key={index} onPress={() => router.push(`/book/${book.id}`)} accessibilityRole="button" accessibilityLabel={book.title} style={({ pressed }) => [{ width: slotWidth }, pressed && { opacity: 0.7 }]}>
                             <BookCover uri={book.cover_url} title={book.title} authors={book.authors} width={slotWidth} radius={theme.radius.sm} />
-                            <View style={{ position: 'absolute', top: 5, right: 5, width: 20, height: 20, borderRadius: 10, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-                              <Ionicons name="checkmark" size={13} color={theme.colors.textInverted} />
+                            <View style={{ position: 'absolute', top: 5, right: 5, width: 20, height: 20, borderRadius: 10, backgroundColor: '#1F7A5C', alignItems: 'center', justifyContent: 'center' }}>
+                              <Ionicons name="checkmark" size={13} color="#FFFFFF" />
                             </View>
                           </Pressable>
                         );
@@ -152,19 +162,21 @@ export default function YearlyGoalScreen() {
                             borderRadius: theme.radius.sm,
                             borderWidth: 2,
                             borderStyle: 'dashed',
-                            borderColor: next ? theme.colors.primary : theme.colors.border,
-                            backgroundColor: theme.colors.surfaceSunken,
+                            borderColor: next ? '#E2C37C' : theme.scheme === 'dark' ? 'rgba(255,255,255,0.35)' : 'rgba(20,65,47,0.35)',
+                            backgroundColor: 'transparent',
                             alignItems: 'center',
                             justifyContent: 'center',
                           }}
                         >
-                          <Text variant="label" style={{ color: next ? theme.colors.primary : theme.colors.textSubtle, fontWeight: '700' }}>
+                          <Text variant="label" style={{ color: next ? '#E2C37C' : theme.colors.textSubtle, fontWeight: '700' }}>
                             {index + 1}
                           </Text>
                         </View>
                       );
                     })
                   : null}
+              </Shelf>
+              ) : null}
               </View>
             </>
           )}
