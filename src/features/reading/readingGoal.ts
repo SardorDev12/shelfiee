@@ -8,6 +8,10 @@ const STORAGE_KEY = 'reading.goal';
 
 let goal = DAILY_GOAL_MINUTES;
 let touched = false;
+// Whether it is known yet if a goal was chosen: this device's copy has been read, and either it holds one
+// or the database has been asked (or the answer is taking too long, e.g. offline).
+let localLoaded = false;
+let remoteChecked = false;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -24,7 +28,20 @@ AsyncStorage.getItem(STORAGE_KEY)
       emit();
     }
   })
-  .catch(() => {});
+  .catch(() => {})
+  .finally(() => {
+    localLoaded = true;
+    emit();
+    // Without an answer from the database soon (offline, or signed out) the card stops waiting.
+    setTimeout(() => markRemoteChecked(), 2500);
+  });
+
+/** The database was asked about the goal (whatever the answer), so the card can decide what to show. */
+export function markRemoteChecked() {
+  if (remoteChecked) return;
+  remoteChecked = true;
+  emit();
+}
 
 let observer: ((minutes: number) => void) | null = null;
 
@@ -88,6 +105,18 @@ export function useHasChosenGoal(): boolean {
       return () => listeners.delete(listener);
     },
     () => touched,
+    () => true
+  );
+}
+
+/** False while it is still unclear whether a goal was chosen; the home card shows a blank card until then instead of flashing "set a goal". */
+export function useGoalSettled(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => touched || (localLoaded && remoteChecked),
     () => true
   );
 }

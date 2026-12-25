@@ -17,7 +17,7 @@ import { Button, ScreenSkeleton, Sheet, Text, TextField } from '@/components/ui'
 import { goToTab } from '@/features/tabs/activeTab';
 import { scrollTopReporter } from '@/features/refresh/appRefresh';
 import { useMinutesLog } from '@/features/reading/readingMinutes';
-import { useDailyGoal, useHasChosenGoal, setDailyGoal } from '@/features/reading/readingGoal';
+import { useDailyGoal, useHasChosenGoal, useGoalSettled, setDailyGoal } from '@/features/reading/readingGoal';
 import { minutesToday } from '@/features/reading/readingMinutesCalc';
 import { useStreak } from '@/features/reading/useStreak';
 import { goalRemainingSeconds, overtimeSeconds, useNow, useReadingSession } from '@/features/reading/readingTimer';
@@ -653,9 +653,15 @@ function DailyGoalCard() {
   const log = useMinutesLog();
   const goal = useDailyGoal();
   const chosen = useHasChosenGoal();
+  const settled = useGoalSettled();
   const done = minutesToday(log);
   const [editing, setEditing] = useState(false);
   const ink = theme.colors.primaryOnSoft;
+
+  // Until it is clear whether a goal exists, an empty card of the same size holds the place: no flash of "set a goal".
+  if (!settled) {
+    return <View style={{ height: 94, borderRadius: theme.radius.xl, backgroundColor: theme.colors.primarySoft, opacity: 0.55 }} />;
+  }
 
   return (
     <>
