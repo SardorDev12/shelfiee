@@ -342,6 +342,7 @@ export const en = {
   'reading.dailyGoal.title': 'Daily goal',
   'reading.dailyGoal.left': '{{count}} minutes to go',
   'reading.dailyGoal.done': 'Today\'s goal is done',
+  'reading.dailyGoal.setPrompt': "How many minutes do you want to read each day?",
   'reading.dailyGoal.settings': 'Goal settings',
   'reading.yearGoal.title': '{{year}} reading goal',
   'reading.yearGoal.progress': '{{done}} / {{goal}} books',

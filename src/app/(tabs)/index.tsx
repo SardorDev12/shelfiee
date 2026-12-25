@@ -17,7 +17,7 @@ import { Button, ScreenSkeleton, Sheet, Text, TextField } from '@/components/ui'
 import { goToTab } from '@/features/tabs/activeTab';
 import { scrollTopReporter } from '@/features/refresh/appRefresh';
 import { useMinutesLog } from '@/features/reading/readingMinutes';
-import { useDailyGoal, setDailyGoal } from '@/features/reading/readingGoal';
+import { useDailyGoal, useHasChosenGoal, setDailyGoal } from '@/features/reading/readingGoal';
 import { minutesToday } from '@/features/reading/readingMinutesCalc';
 import { useStreak } from '@/features/reading/useStreak';
 import { goalRemainingSeconds, overtimeSeconds, useNow, useReadingSession } from '@/features/reading/readingTimer';
@@ -595,75 +595,97 @@ function ReadButton({ entry }: { entry: LibraryEntry }) {
   );
 }
 
-/** A soft tinted card with a link strip along the bottom (daily goal, yearly goal). */
+/**
+ * A soft tinted card that is one big button (daily goal, yearly goal): a raised edge, a plain arrow (or a plus
+ * when there is nothing to show yet) on the right, and a press-down when tapped.
+ */
 function SoftCard({
   tone,
-  strip,
-  onStrip,
+  onPress,
+  accessibilityLabel,
+  icon = 'chevron-forward',
   children,
 }: {
   tone: 'primary' | 'gold';
-  strip: string;
-  onStrip: () => void;
+  onPress: () => void;
+  accessibilityLabel: string;
+  icon?: 'chevron-forward' | 'add';
   children: React.ReactNode;
 }) {
   const theme = useTheme();
-  const dark = theme.scheme === 'dark';
   const background = tone === 'primary' ? theme.colors.primarySoft : theme.colors.accentSoft;
   const ink = tone === 'primary' ? theme.colors.primaryOnSoft : theme.colors.accentOnSoft;
+  const accent = tone === 'primary' ? theme.colors.primary : theme.colors.accent;
+  const edge = `${ink}40`;
   return (
-    <View style={{ backgroundColor: background, borderRadius: theme.radius.xl, overflow: 'hidden' }}>
-      <View style={{ padding: theme.spacing.lg, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>{children}</View>
-      <Pressable
-        onPress={onStrip}
-        accessibilityRole="button"
-        accessibilityLabel={strip}
-        style={({ pressed }) => [
-          { backgroundColor: dark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)', paddingVertical: theme.spacing.md - 2, paddingHorizontal: theme.spacing.lg, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 4 },
-          pressed && { opacity: 0.7 },
-        ]}
-      >
-        <Text variant="label" style={{ color: ink, fontWeight: '700' }}>
-          {strip}
-        </Text>
-        <Ionicons name="chevron-forward" size={16} color={ink} />
-      </Pressable>
-    </View>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [
+        {
+          backgroundColor: background,
+          borderRadius: theme.radius.xl,
+          borderWidth: 1,
+          borderBottomWidth: pressed ? 1 : 3,
+          borderColor: edge,
+          paddingVertical: theme.spacing.lg,
+          paddingLeft: theme.spacing.lg + 2,
+          paddingRight: theme.spacing.md,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: theme.spacing.md,
+          ...theme.shadow.card,
+        },
+        pressed && { transform: [{ translateY: 2 }, { scale: 0.985 }] },
+      ]}
+    >
+      {children}
+      <Ionicons name={icon} size={30} color={accent} />
+    </Pressable>
   );
 }
 
-/** Today's minutes against the daily goal as a ring. The link strip changes the goal. */
+/** Today's minutes against the daily goal as a ring; one tap changes the goal. Asks for a goal until one was chosen. */
 function DailyGoalCard() {
   const theme = useTheme();
   const { t } = useI18n();
   const log = useMinutesLog();
   const goal = useDailyGoal();
+  const chosen = useHasChosenGoal();
   const done = minutesToday(log);
   const [editing, setEditing] = useState(false);
   const ink = theme.colors.primaryOnSoft;
 
   return (
     <>
-      <SoftCard tone="primary" strip={t('reading.dailyGoal.settings')} onStrip={() => setEditing(true)}>
+      <SoftCard
+        tone="primary"
+        icon={chosen ? 'chevron-forward' : 'add'}
+        accessibilityLabel={`${t('reading.dailyGoal.title')}. ${chosen ? t('reading.dailyGoal.settings') : t('reading.dailyGoal.setPrompt')}`}
+        onPress={() => setEditing(true)}
+      >
         <View style={{ flex: 1, gap: 4 }}>
           <Text variant="heading" style={{ color: ink }}>
             {t('reading.dailyGoal.title')}
           </Text>
           <Text variant="body" style={{ color: ink, opacity: 0.85 }}>
-            {done >= goal ? t('reading.dailyGoal.done') : t('reading.dailyGoal.left', { count: goal - done })}
+            {!chosen ? t('reading.dailyGoal.setPrompt') : done >= goal ? t('reading.dailyGoal.done') : t('reading.dailyGoal.left', { count: goal - done })}
           </Text>
         </View>
-        <ProgressRing size={64} progress={done / goal} color={theme.colors.primary} trackColor={`${theme.colors.primary}33`} thickness={8} segments={32}>
-          <Text style={{ fontSize: 20, lineHeight: 22, fontWeight: '800', color: ink }}>{Math.min(done, 999)}</Text>
-          <Text style={{ fontSize: 9, lineHeight: 11, fontWeight: '600', color: ink, opacity: 0.7 }}>{`/${goal}`}</Text>
-        </ProgressRing>
+        {chosen ? (
+          <ProgressRing size={64} progress={done / goal} color={theme.colors.primary} trackColor={`${theme.colors.primary}33`} thickness={8} segments={32}>
+            <Text style={{ fontSize: 20, lineHeight: 22, fontWeight: '800', color: ink }}>{Math.min(done, 999)}</Text>
+            <Text style={{ fontSize: 9, lineHeight: 11, fontWeight: '600', color: ink, opacity: 0.7 }}>{`/${goal}`}</Text>
+          </ProgressRing>
+        ) : null}
       </SoftCard>
       <GoalSheet visible={editing} onClose={() => setEditing(false)} goal={goal} />
     </>
   );
 }
 
-/** Books finished this year against the yearly goal. The strip opens the page with every slot. */
+/** Books finished this year against the yearly goal. The whole card opens the page with every slot. */
 function YearGoalCard({ done }: { done: number }) {
   const theme = useTheme();
   const { t } = useI18n();
@@ -674,7 +696,7 @@ function YearGoalCard({ done }: { done: number }) {
   const ink = theme.colors.accentOnSoft;
   const dark = theme.scheme === 'dark';
   const spines = [
-    { height: 30, color: theme.colors.primary },
+    { height: 30, color: '#D64550' },
     { height: 40, color: theme.colors.info },
     { height: 48, color: theme.colors.accent },
   ];
@@ -683,8 +705,9 @@ function YearGoalCard({ done }: { done: number }) {
     <>
       <SoftCard
         tone="gold"
-        strip={goal == null ? t('reading.yearGoal.setAction') : t('reading.yearGoal.view')}
-        onStrip={() => (goal == null ? setEditing(true) : router.push('/reading/yearly-goal'))}
+        icon={goal == null ? 'add' : 'chevron-forward'}
+        accessibilityLabel={`${t('reading.yearGoal.title', { year })}. ${goal == null ? t('reading.yearGoal.setAction') : t('reading.yearGoal.view')}`}
+        onPress={() => (goal == null ? setEditing(true) : router.push('/reading/yearly-goal'))}
       >
         <View style={{ flex: 1, gap: 4 }}>
           <Text variant="heading" style={{ color: ink }}>
@@ -705,11 +728,13 @@ function YearGoalCard({ done }: { done: number }) {
             </>
           )}
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-          {spines.map((spine, index) => (
-            <View key={index} style={{ width: 12, height: spine.height, borderRadius: 2, backgroundColor: spine.color }} />
-          ))}
-        </View>
+        {goal != null ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {spines.map((spine, index) => (
+              <View key={index} style={{ width: 12, height: spine.height, borderRadius: 2, backgroundColor: spine.color, alignSelf: 'flex-end' }} />
+            ))}
+          </View>
+        ) : null}
       </SoftCard>
       <YearGoalSheet visible={editing} onClose={() => setEditing(false)} year={year} goal={goal} />
     </>

@@ -345,6 +345,7 @@ export const uz: LocaleCatalogue = {
   'reading.dailyGoal.title': "Kunlik maqsad",
   'reading.dailyGoal.left': "{{count}} daqiqa qoldi",
   'reading.dailyGoal.done': "Bugungi maqsad bajarildi",
+  'reading.dailyGoal.setPrompt': "Kuniga necha daqiqa o‘qimoqchisiz?",
   'reading.dailyGoal.settings': "Maqsadni sozlash",
   'reading.yearGoal.title': "{{year}} yil maqsadi",
   'reading.yearGoal.progress': "{{done}} / {{goal}} kitob",

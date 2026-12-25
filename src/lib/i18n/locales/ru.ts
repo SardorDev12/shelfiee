@@ -353,6 +353,7 @@ export const ru: LocaleCatalogue = {
   'reading.dailyGoal.title': 'Дневная цель',
   'reading.dailyGoal.left': 'Осталось {{count}} мин.',
   'reading.dailyGoal.done': 'Цель на сегодня выполнена',
+  'reading.dailyGoal.setPrompt': "Сколько минут в день вы хотите читать?",
   'reading.dailyGoal.settings': 'Настроить цель',
   'reading.yearGoal.title': 'Цель на {{year}} год',
   'reading.yearGoal.progress': '{{done}} / {{goal}} книг',

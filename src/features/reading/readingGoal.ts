@@ -33,6 +33,13 @@ export function setGoalObserver(next: ((minutes: number) => void) | null) {
   observer = next;
 }
 
+/** Marks the goal as chosen when the database already has one (even if it equals the default). */
+export function markGoalChosen() {
+  if (touched) return;
+  touched = true;
+  emit();
+}
+
 export function getDailyGoal(): number {
   return goal;
 }
@@ -44,6 +51,7 @@ export function hasChosenGoal(): boolean {
 
 /** Takes the goal from another device without reporting it back. */
 export function applyRemoteGoal(minutes: number) {
+  touched = true;
   goal = clampGoal(minutes);
   emit();
   AsyncStorage.setItem(STORAGE_KEY, String(goal)).catch(() => {});
@@ -69,5 +77,17 @@ export function useDailyGoal(): number {
     },
     () => goal,
     () => DAILY_GOAL_MINUTES
+  );
+}
+
+/** Whether the reader has ever chosen a daily goal (on this device or another). Until then the home card asks for one. */
+export function useHasChosenGoal(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => touched,
+    () => true
   );
 }

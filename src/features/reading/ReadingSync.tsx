@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { supabase } from '@/lib/supabase';
 
-import { applyRemoteGoal, getDailyGoal, hasChosenGoal, setGoalObserver } from './readingGoal';
+import { applyRemoteGoal, getDailyGoal, hasChosenGoal, markGoalChosen, setGoalObserver } from './readingGoal';
 import { applyRemoteMinutes, getMinutesSnapshot, minutesLoaded } from './readingMinutes';
 import { dayKey, clampGoal } from './readingMinutesCalc';
 import {
@@ -190,6 +190,7 @@ export function ReadingSync() {
       if (error) return;
       const row = data as { daily_goal: number } | null;
       if (row) {
+        markGoalChosen();
         if (clampGoal(row.daily_goal) !== getDailyGoal()) applyRemoteGoal(row.daily_goal);
       } else if (hasChosenGoal()) {
         state.goalPending = getDailyGoal();
