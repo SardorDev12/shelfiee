@@ -56,8 +56,8 @@ export default function FinishedBooksScreen() {
   const header = (
     <View style={{ paddingTop: theme.spacing.sm, gap: theme.spacing.md }}>
       <Block bg="#17493B" glowA="#5FB892" glowB="#E2C37C" radius={theme.radius.xl + 4} padding={theme.spacing.lg} style={{ gap: theme.spacing.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.md }}>
-          <Text style={{ flex: 1, color: '#FFFFFF', fontSize: 28, lineHeight: 32, fontWeight: '800', letterSpacing: -0.8 }}>{t('reading.statsFinishedBooks')}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>
+          <Text style={{ flex: 1, color: '#FFFFFF', fontSize: 26, lineHeight: 30, fontWeight: '800', letterSpacing: -0.8 }}>{t('reading.statsFinishedBooks')}</Text>
           {count > 0 ? <ShareButton onPress={() => setShareOpen(true)} /> : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
