@@ -217,32 +217,23 @@ export default function LibraryScreen() {
     AsyncStorage.setItem(FILTER_ORDER_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
   }
 
-  // Tiles stay a fixed, small size on every screen — a wider window just
-  // fits more columns of it, rather than a fixed column count rendering
-  // visibly larger tiles.
-  const gutter = theme.spacing.md;
+  // The tile size is a minimum: a wider window fits more columns of at least that size, and the
+  // covers then grow a little so every full row fills the width exactly with an even, small gap.
+  const gutter = theme.spacing.sm + 2;
   const horizontalPadding = isWide ? pagePadding : theme.spacing.lg;
-  const tileWidth = isWide ? GALLERY_TILE_WIDTH_WIDE : GALLERY_TILE_WIDTH;
+  const minTileWidth = isWide ? GALLERY_TILE_WIDTH_WIDE : GALLERY_TILE_WIDTH;
   // On wide screens the list view is a table (cover, title, status, shelf,
   // rating, date in columns) instead of phone-style cards.
   const useTable = isWide && viewMode === 'list';
   const [listWidth, setListWidth] = useState(0);
   const galleryColumns =
     listWidth > 0
-      ? Math.max(2, Math.floor((listWidth - horizontalPadding * 2 + gutter) / (tileWidth + gutter)))
+      ? Math.max(2, Math.floor((listWidth - horizontalPadding * 2 + gutter) / (minTileWidth + gutter)))
       : 0;
-  // Widened past the base gutter to close the slack Math.floor leaves
-  // behind, so a full row's tiles reach the row's actual right edge exactly
-  // (the same effect as justifyContent: 'space-between', without its
-  // downside: applied as a real justifyContent, it would also stretch a
-  // partial last row's one or two tiles apart to fill the leftover width,
-  // which reads as a missing tile rather than intentional spacing. A fixed
-  // gap keeps a partial row's spacing identical to a full row's while still
-  // packing it to the left.)
-  const galleryRowGap =
-    galleryColumns > 1
-      ? Math.max(gutter, (listWidth - horizontalPadding * 2 - galleryColumns * tileWidth) / (galleryColumns - 1))
-      : gutter;
+  const tileWidth =
+    galleryColumns > 0 ? Math.floor((listWidth - horizontalPadding * 2 - gutter * (galleryColumns - 1)) / galleryColumns) : minTileWidth;
+  // A fixed gap keeps a partial last row's spacing identical to a full row's while it stays packed to the left.
+  const galleryRowGap = gutter;
 
   const listRef = useRef<FlatList<LibraryEntry>>(null);
 
@@ -617,7 +608,7 @@ export default function LibraryScreen() {
           viewMode === 'gallery' && { paddingHorizontal: horizontalPadding },
           {
             paddingBottom: theme.spacing['2xl'] + keyboardHeight,
-            gap: viewMode === 'gallery' ? theme.spacing.xl : 0,
+            gap: viewMode === 'gallery' ? theme.spacing.lg : 0,
           },
         ]}
         scrollEventThrottle={64}
