@@ -1,10 +1,12 @@
 import Ionicons from '@/components/Ionicons';
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Block } from '@/components/Block';
+import { ShareBooksSheet } from '@/components/booksShare/ShareBooksSheet';
+import { ShareButton } from '@/components/booksShare/ShareButton';
 import { BookCover } from '@/components/BookCover';
 import { Shelf, SHELF_PADDING } from '@/components/Shelf';
 import { EmptyState, LoadingState, Rating, Text } from '@/components/ui';
@@ -38,6 +40,7 @@ export default function FinishedBooksScreen() {
     stored === 'grid' || stored === 'list' ? stored : null
   );
 
+  const [shareOpen, setShareOpen] = useState(false);
   const groups = useMemo(() => groupByMonth(library ?? []), [library]);
   const count = useMemo(() => groups.reduce((sum, group) => sum + group.books.length, 0), [groups]);
   const pages = useMemo(() => totalPages(groups.flatMap((group) => group.books)), [groups]);
@@ -55,6 +58,7 @@ export default function FinishedBooksScreen() {
       <Block bg="#17493B" glowA="#5FB892" glowB="#E2C37C" radius={theme.radius.xl + 4} padding={theme.spacing.lg} style={{ gap: theme.spacing.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.md }}>
           <Text style={{ flex: 1, color: '#FFFFFF', fontSize: 28, lineHeight: 32, fontWeight: '800', letterSpacing: -0.8 }}>{t('reading.statsFinishedBooks')}</Text>
+          {count > 0 ? <ShareButton onPress={() => setShareOpen(true)} /> : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
           <BigNumber value={count} unit={t('reading.statsBooksUnit')} />
@@ -114,6 +118,7 @@ export default function FinishedBooksScreen() {
           )}
         />
       )}
+      <ShareBooksSheet visible={shareOpen} onClose={() => setShareOpen(false)} entries={library ?? []} initialScope="all" />
     </View>
   );
 }

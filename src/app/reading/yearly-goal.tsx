@@ -4,6 +4,8 @@ import { useMemo, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 
 import { Block } from '@/components/Block';
+import { ShareBooksSheet } from '@/components/booksShare/ShareBooksSheet';
+import { ShareButton } from '@/components/booksShare/ShareButton';
 import { BookCover } from '@/components/BookCover';
 import { Shelf, SHELF_PADDING } from '@/components/Shelf';
 import { YearGoalSheet } from '@/components/YearGoalSheet';
@@ -30,6 +32,7 @@ export default function YearlyGoalScreen() {
   const goal = useYearlyGoal(year);
   const { data: library, isPending } = useLibrary();
   const [editing, setEditing] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
 
   const finished = useMemo(
@@ -76,6 +79,7 @@ export default function YearlyGoalScreen() {
                   <Text style={{ flex: 1, color: '#FFFFFF', fontSize: 28, lineHeight: 32, fontWeight: '800', letterSpacing: -0.8 }} numberOfLines={1}>
                     {t('reading.yearGoal.heroTitle', { year })}
                   </Text>
+                  {done > 0 ? <ShareButton onPress={() => setShareOpen(true)} /> : null}
                   <Pressable
                     onPress={() => setEditing(true)}
                     accessibilityRole="button"
@@ -182,6 +186,7 @@ export default function YearlyGoalScreen() {
           )}
         </View>
       </Screen>
+      <ShareBooksSheet visible={shareOpen} onClose={() => setShareOpen(false)} entries={library ?? []} initialScope="year" />
       <YearGoalSheet visible={editing} onClose={() => setEditing(false)} year={year} goal={goal} />
     </View>
   );

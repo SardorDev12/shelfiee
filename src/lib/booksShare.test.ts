@@ -88,3 +88,19 @@ describe('totalPages', () => {
     expect(totalPages([book('x', null, 'finished', 120), book('y', null, 'finished', null), book('z', null, 'finished', 30)])).toBe(150);
   });
 });
+
+import { CARD_H, CARD_W, cardLayout } from './booksShare';
+
+describe('cardLayout', () => {
+  it.each([6, 9, 12])('keeps %i books inside the picture', (per) => {
+    const layout = cardLayout(per);
+    expect(layout.left).toBeGreaterThanOrEqual(0);
+    expect(layout.left + layout.cols * layout.stepX).toBeLessThanOrEqual(CARD_W);
+    expect(layout.top).toBeGreaterThanOrEqual(126);
+    expect(layout.top + layout.rows * layout.stepY).toBeLessThanOrEqual(CARD_H - 40);
+  });
+  it('gives covers a 2:3 shape', () => {
+    const layout = cardLayout(9);
+    expect(layout.coverH / layout.coverW).toBeCloseTo(1.5, 1);
+  });
+});
