@@ -50,10 +50,12 @@ export function setGoalObserver(next: ((minutes: number) => void) | null) {
   observer = next;
 }
 
-/** Marks the goal as chosen when the database already has one (even if it equals the default). */
+/** Marks the goal as chosen when the database already has one (even if it equals the default) and keeps that on the device. */
 export function markGoalChosen() {
   if (touched) return;
   touched = true;
+  // Kept on the device too, so the next launch knows at once and does not wait for the database.
+  writeLocal();
   emit();
 }
 
