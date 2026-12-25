@@ -76,7 +76,7 @@ export default function YearlyGoalScreen() {
             <>
               <Block bg="#5A3FC4" glowA="#8F73F0" glowB="#E2C37C" radius={theme.radius.xl + 4} padding={theme.spacing.lg} style={{ gap: theme.spacing.md }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>
-                  <Text style={{ flex: 1, color: '#FFFFFF', fontSize: 28, lineHeight: 32, fontWeight: '800', letterSpacing: -0.8 }} numberOfLines={1}>
+                  <Text style={{ flex: 1, color: '#FFFFFF', fontSize: 28, lineHeight: 32, fontWeight: '800', letterSpacing: -0.8 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     {t('reading.yearGoal.heroTitle', { year })}
                   </Text>
                   {done > 0 ? <ShareButton onPress={() => setShareOpen(true)} /> : null}
