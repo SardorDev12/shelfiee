@@ -596,8 +596,8 @@ function ReadButton({ entry }: { entry: LibraryEntry }) {
 }
 
 /**
- * A soft tinted card that is one big button (daily goal, yearly goal): a raised edge, a plain arrow (or a plus
- * when there is nothing to show yet) on the right, and a press-down when tapped.
+ * A soft tinted card that is one big button (daily goal, yearly goal): a raised edge and a plain arrow (or a plus
+ * when there is nothing to show yet) on the right. Pressing only dims it: the card never changes size.
  */
 function SoftCard({
   tone,
@@ -627,7 +627,7 @@ function SoftCard({
           backgroundColor: background,
           borderRadius: theme.radius.xl,
           borderWidth: 1,
-          borderBottomWidth: pressed ? 1 : 3,
+          borderBottomWidth: 3,
           borderColor: edge,
           paddingVertical: theme.spacing.lg,
           paddingLeft: theme.spacing.lg + 2,
@@ -637,7 +637,7 @@ function SoftCard({
           gap: theme.spacing.md,
           ...theme.shadow.card,
         },
-        pressed && { transform: [{ translateY: 2 }, { scale: 0.985 }] },
+        pressed && { opacity: 0.85 },
       ]}
     >
       {children}
