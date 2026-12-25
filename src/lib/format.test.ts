@@ -11,6 +11,7 @@ import {
   parseAuthors,
   parsePriceInput,
   readingPercent,
+  formatDateNumeric,
 } from './format';
 
 // formatPrice joins every piece — thousands groups, and the number/currency
@@ -186,5 +187,15 @@ describe('formatHours', () => {
     expect(formatHours(30)).toBe('0.5');
     expect(formatHours(0)).toBe('0.0');
     expect(formatHours(-5)).toBe('0.0');
+  });
+});
+
+describe('formatDateNumeric', () => {
+  it('writes day, month and year with dots', () => {
+    expect(formatDateNumeric('2026-12-04')).toBe('04.12.2026');
+  });
+  it('is empty for nothing or a bad date', () => {
+    expect(formatDateNumeric(null)).toBe('');
+    expect(formatDateNumeric('nope')).toBe('');
   });
 });

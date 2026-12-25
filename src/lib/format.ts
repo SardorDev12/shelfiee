@@ -57,6 +57,14 @@ export function formatDate(value: string | Date | null | undefined, locale: Loca
   return format(date, 'd MMM yyyy', { locale: dateLocales[locale] });
 }
 
+/** 2026-12-14 → "14.12.2026", the same in every language. */
+export function formatDateNumeric(value: string | Date | null | undefined): string {
+  if (!value) return '';
+  const date = typeof value === 'string' ? parseISO(value) : value;
+  if (Number.isNaN(date.getTime())) return '';
+  return format(date, 'dd.MM.yyyy');
+}
+
 export function formatMonthYear(value: string | Date | null | undefined, locale: Locale): string {
   if (!value) return '';
   const date = typeof value === 'string' ? parseISO(value) : value;
