@@ -33,6 +33,7 @@ import {
   useReadingSession,
 } from '@/features/reading/readingTimer';
 import { describeError } from '@/lib/errors';
+import { celebrateFinish } from '@/features/reading/celebration';
 import { useI18n } from '@/lib/i18n';
 import { useLibrary, useUpdateReadingProgress } from '@/lib/queries/library';
 import { useLayout, useTheme } from '@/theme';
@@ -386,6 +387,27 @@ function DoneView({ entry, minutes }: { entry: import('@/types/database').Librar
     }
   }
 
+  /** Only an explicit tap finishes the book: it is dated today and the finished celebration plays. */
+  async function finish() {
+    if (!entry) return;
+    setError(null);
+    try {
+      await updateProgress.mutateAsync({
+        userBookId: entry.id,
+        patch: {
+          current_page: total ? total : clamped > 0 ? clamped : null,
+          progress_percent: null,
+          reading_status: 'finished',
+          date_finished: entry.date_finished ?? new Date().toISOString().slice(0, 10),
+        },
+      });
+      celebrateFinish({ id: entry.id, title: entry.title, authors: entry.authors });
+      clearSession();
+    } catch (cause) {
+      setError(describeError(cause, t));
+    }
+  }
+
   const { current: streak } = useStreak();
   const goal = useDailyGoal();
   const today = minutesToday(log);
@@ -448,7 +470,23 @@ function DoneView({ entry, minutes }: { entry: import('@/types/database').Librar
         ) : null}
 
         <View style={{ gap: 4 }}>
-          <Button title={t('common.save')} block loading={updateProgress.isPending} onPress={() => void save()} />
+          {entry && entry.reading_status !== 'finished' ? (
+            <Button
+              title={t('reading.finishBook')}
+              icon="checkmark-circle-outline"
+              variant={total && clamped >= total ? 'primary' : 'secondary'}
+              block
+              disabled={updateProgress.isPending}
+              onPress={() => void finish()}
+            />
+          ) : null}
+          <Button
+            title={t('common.save')}
+            variant={entry && entry.reading_status !== 'finished' && total && clamped >= total ? 'secondary' : 'primary'}
+            block
+            loading={updateProgress.isPending}
+            onPress={() => void save()}
+          />
           <Pressable onPress={() => clearSession()} accessibilityRole="button" style={{ alignItems: 'center', paddingVertical: 12 }}>
             <Text variant="body" style={{ color: C.textMuted }}>
               {t('reading.timer.later')}

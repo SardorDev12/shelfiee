@@ -8,7 +8,7 @@ import { CategoryPicker } from '@/components/CategoryPicker';
 import { ListingSheet } from '@/components/ListingSheet';
 import { FinishDateSheet } from '@/components/FinishDateSheet';
 import { ProgressSheet } from '@/components/ProgressSheet';
-import { planYearChoices } from '@/lib/plannedYear';
+import { PlanYearField } from '@/components/PlanYearField';
 import {
   AuthorsField,
   BackHeader,
@@ -395,21 +395,8 @@ export default function BookDetailScreen() {
             </View>
           ) : null}
           {entry.reading_status === 'want_to_read' ? (
-            <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.xs }}>
-              <Text variant="label" color="textMuted">
-                {t('plan.title')}
-              </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
-                {planYearChoices(entry.planned_year).map((year) => (
-                  <Chip
-                    key={year}
-                    label={String(year)}
-                    selected={entry.planned_year === year}
-                    onPress={() => patchProgress({ planned_year: entry.planned_year === year ? null : year })}
-                  />
-                ))}
-                <Chip label={t('plan.someday')} selected={!entry.planned_year} onPress={() => patchProgress({ planned_year: null })} />
-              </View>
+            <View style={{ marginTop: theme.spacing.xs }}>
+              <PlanYearField year={entry.planned_year ?? null} onCommit={(year) => patchProgress({ planned_year: year })} />
             </View>
           ) : null}
         </View>
