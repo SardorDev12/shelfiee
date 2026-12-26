@@ -3,7 +3,7 @@ import { useRef, type ReactNode, type RefObject } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ScrollRefContext } from '@/lib/scrollRefContext';
-import { useKeyboardHeight } from '@/lib/useKeyboardHeight';
+import { useKeyboardHeight, useKeyboardOpen } from '@/lib/useKeyboardHeight';
 import { useLayout, useTheme } from '@/theme';
 
 import { Text } from './Text';
@@ -37,13 +37,15 @@ export function Sheet({ visible, onClose, title, children, maxHeightRatio = 0.85
   // Under edge-to-edge the OS no longer shrinks the window for the keyboard,
   // so the dialog is centred in the space above it instead.
   const keyboardHeight = useKeyboardHeight();
+  // With the keyboard up the dialog sits right on top of it instead of floating in the middle of what is left.
+  const keyboardOpen = useKeyboardOpen();
   const ownScrollRef = useRef<ScrollView>(null);
   const resolvedScrollRef = scrollRef ?? ownScrollRef;
 
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <Pressable
-        style={[styles.backdrop, { backgroundColor: theme.colors.overlay, paddingBottom: 16 + keyboardHeight }]}
+        style={[styles.backdrop, { backgroundColor: theme.colors.overlay, paddingBottom: (keyboardOpen ? 8 : 16) + keyboardHeight }, keyboardOpen && { justifyContent: 'flex-end' }]}
         onPress={onClose}
         accessibilityLabel="Close"
       >

@@ -101,3 +101,42 @@ export function useKeyboardOverlap(box: RefObject<unknown>): number {
 
   return Platform.OS === 'web' ? overlap : windowHeight;
 }
+
+/**
+ * Whether a text field has the keyboard up, for placing a dialog right above the keyboard. Unlike
+ * useKeyboardHeight() this also works where the height cannot be measured: the iPhone home-screen app
+ * and iOS shrink the window themselves, so the height reads 0 while the keyboard is open. The phone
+ * apps listen to the keyboard; the web follows which element has focus.
+ */
+export function useKeyboardOpen(): boolean {
+  const height = useKeyboardHeight();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS === 'ios') {
+      const show = Keyboard.addListener('keyboardWillShow', () => setOpen(true));
+      const hide = Keyboard.addListener('keyboardWillHide', () => setOpen(false));
+      return () => {
+        show.remove();
+        hide.remove();
+      };
+    }
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const isField = (node: EventTarget | null) => {
+        const element = node as HTMLElement | null;
+        return Boolean(element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.isContentEditable));
+      };
+      const onIn = (event: FocusEvent) => setOpen(isField(event.target));
+      const onOut = () => setOpen(false);
+      document.addEventListener('focusin', onIn);
+      document.addEventListener('focusout', onOut);
+      return () => {
+        document.removeEventListener('focusin', onIn);
+        document.removeEventListener('focusout', onOut);
+      };
+    }
+    return undefined;
+  }, []);
+
+  return open || height > 0;
+}
