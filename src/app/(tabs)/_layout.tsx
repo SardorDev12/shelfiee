@@ -5,7 +5,6 @@ import { BackHandler, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppRefresh } from '@/components/AppRefresh';
-import { FinishCelebration } from '@/components/FinishCelebration';
 import { MobileTabBar, TAB_ICONS, type TabBarItem } from '@/components/MobileTabBar';
 import { openAddBook } from '@/features/add/addFlow';
 import { goToTab, PAGER_ROUTES, registerTabsPager, setActiveTabIndex, TAB_ROUTES, useActiveTabIndex, type PagerRoute, type TabRoute } from '@/features/tabs/activeTab';
@@ -110,7 +109,6 @@ export default function TabsLayout() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <FinishCelebration />
       <AppRefresh scrollKey={PAGER_ROUTES[activeIndex]}>
         <PagerView
           ref={registerTabsPager}

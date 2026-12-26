@@ -31,6 +31,7 @@ import { WebFocusFix } from '@/components/WebFocusFix';
 import { UpdateAvailableModal } from '@/components/UpdateAvailableModal';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { I18nProvider, useI18n } from '@/lib/i18n';
+import { FinishCelebration } from '@/components/FinishCelebration';
 import { YearGoalSync } from '@/features/reading/YearGoalSync';
 import { YearSeenSync } from '@/features/yearReview/YearSeenSync';
 import { captureRef, flushRef } from '@/lib/attribution';
@@ -437,6 +438,8 @@ function RootNavigator() {
       <ReadingSync />
       <YearSeenSync />
       <YearGoalSync />
+      {/* Here, not in the tabs layout: the web tabs layout never had it, and any screen can finish a book. */}
+      <FinishCelebration />
       {isAuthFlowRoute ? null : <InstallAppPrompt />}
       <Stack
         screenOptions={{
