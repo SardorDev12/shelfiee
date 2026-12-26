@@ -120,33 +120,35 @@ export default function ReadingTrackerScreen() {
           </Pressable>
         </View>
 
-        {inProgress.length > 0 ? (
-          <FlatList
-            data={[]}
-            showsVerticalScrollIndicator={false}
-            renderItem={() => null}
-            onScroll={reportScrollTop}
-            scrollEventThrottle={16}
-            contentContainerStyle={{ paddingHorizontal: pagePadding, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing['2xl'] }}
-            ListHeaderComponent={
-              <View style={[styles.column, { gap: theme.spacing.lg }]}>
-                {showYear ? <YearBanner year={offerYear} /> : null}
-                <CoInviteCards />
-                <ReadingTabRow count={inProgress.length} />
-                <ReadingCarousel entries={inProgress} onUpdate={setActiveEntry} />
-                {/* Extra space above, so the book and its buttons read as one block apart from the goals. */}
-                <View style={{ marginTop: theme.spacing.lg }}>
-                  <DailyGoalCard />
-                </View>
-                <YearGoalCard done={finishedThisYear} />
-                <FinishedShelf entries={finished} />
-                <FriendsNow />
+        <FlatList
+          data={[]}
+          showsVerticalScrollIndicator={false}
+          renderItem={() => null}
+          onScroll={reportScrollTop}
+          scrollEventThrottle={16}
+          contentContainerStyle={{ paddingHorizontal: pagePadding, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing['2xl'] }}
+          ListHeaderComponent={
+            <View style={[styles.column, { gap: theme.spacing.lg }]}>
+              {showYear ? <YearBanner year={offerYear} /> : null}
+              <CoInviteCards />
+              {inProgress.length > 0 ? (
+                <>
+                  <ReadingTabRow count={inProgress.length} />
+                  <ReadingCarousel entries={inProgress} onUpdate={setActiveEntry} />
+                </>
+              ) : (
+                <EmptyReading onPick={() => goToTab('library')} onOther={() => setOtherOpen(true)} />
+              )}
+              {/* Extra space above, so the book and its buttons read as one block apart from the goals. */}
+              <View style={{ marginTop: inProgress.length > 0 ? theme.spacing.lg : 0 }}>
+                <DailyGoalCard />
               </View>
-            }
-          />
-        ) : (
-          <EmptyReading onPick={() => goToTab('library')} onOther={() => setOtherOpen(true)} />
-        )}
+              <YearGoalCard done={finishedThisYear} />
+              <FinishedShelf entries={finished} />
+              <FriendsNow />
+            </View>
+          }
+        />
       </View>
 
       <ProgressSheet visible={activeEntry !== null} onClose={() => setActiveEntry(null)} entry={activeEntry} />
@@ -369,8 +371,7 @@ function FriendsNow() {
 function EmptyReading({ onPick, onOther }: { onPick: () => void; onOther: () => void }) {
   const theme = useTheme();
   const { t } = useI18n();
-  const { pagePadding } = useLayout();
-  const card = { width: 76, height: 114, position: 'absolute' as const, borderRadius: theme.radius.sm };
+    const card = { width: 76, height: 114, position: 'absolute' as const, borderRadius: theme.radius.sm };
 
   const door = (icon: keyof typeof Ionicons.glyphMap, title: string, hint: string, onPress: () => void, primary: boolean) => (
     <Pressable
@@ -405,7 +406,7 @@ function EmptyReading({ onPick, onOther }: { onPick: () => void; onOther: () => 
   );
 
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: pagePadding + 8, paddingBottom: 60, gap: theme.spacing.sm }}>
+    <View style={{ alignItems: 'center', paddingVertical: theme.spacing.lg, gap: theme.spacing.sm }}>
       <View style={{ width: 150, height: 140, marginBottom: theme.spacing.md }}>
         <View style={[card, { left: 4, top: 18, backgroundColor: '#4A4F57', transform: [{ rotate: '-9deg' }] }]} />
         <View style={[card, { right: 4, top: 18, backgroundColor: '#7A2635', transform: [{ rotate: '9deg' }] }]} />
