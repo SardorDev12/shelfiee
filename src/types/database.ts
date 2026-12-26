@@ -175,6 +175,15 @@ export type LibraryEntry = {
   date_started: string | null;
   current_page: number | null;
   progress_percent: number | null;
+
+  /** What kind of book this is (needs 0054_book_formats.sql): paper unless said otherwise. */
+  format?: 'paper' | 'ebook' | 'audio';
+  /** Where it comes from: the reader's own, borrowed, from a library, or read online. */
+  origin?: 'mine' | 'borrowed' | 'library' | 'online';
+  /** Who it was borrowed from, if the reader wrote it down. */
+  borrowed_from?: string | null;
+  /** The length of an audiobook in minutes. */
+  duration_minutes?: number | null;
 };
 
 export type WishlistItem = {

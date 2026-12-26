@@ -22,6 +22,8 @@ import { minutesToday } from '@/features/reading/readingMinutesCalc';
 import { useStreak } from '@/features/reading/useStreak';
 import { goalRemainingSeconds, overtimeSeconds, useNow, useReadingSession } from '@/features/reading/readingTimer';
 import { formatAuthors, formatDateNumeric } from '@/lib/format';
+import { hasFormatMark, hoursAndMinutes, isAudio, listenedMinutes } from '@/lib/bookFormat';
+import { StartOtherBookSheet } from '@/components/StartOtherBookSheet';
 import { useI18n } from '@/lib/i18n';
 import { useLibrary } from '@/lib/queries/library';
 import { computeReadingStats } from '@/lib/readingStats';
@@ -51,6 +53,7 @@ export default function ReadingTrackerScreen() {
 
   const { data: library, isPending } = useLibrary();
   const [activeEntry, setActiveEntry] = useState<LibraryEntry | null>(null);
+  const [otherOpen, setOtherOpen] = useState(false);
 
   // date_started rather than updated_at: it's always set the moment a copy
   // enters 'reading' and moves whenever a reader picks a book back up — so the
@@ -89,6 +92,19 @@ export default function ReadingTrackerScreen() {
             {t('reading.title')}
           </Text>
           <PeopleButton />
+          <Pressable
+            onPress={() => setOtherOpen(true)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('other.title')}
+            style={({ pressed }) => [
+              styles.iconButton,
+              { backgroundColor: theme.colors.surfaceRaised, borderColor: theme.colors.border },
+              pressed && { opacity: 0.6 },
+            ]}
+          >
+            <Ionicons name="add" size={22} color={theme.colors.text} />
+          </Pressable>
           <Pressable
             onPress={() => router.push('/reading/stats')}
             hitSlop={8}
@@ -129,11 +145,12 @@ export default function ReadingTrackerScreen() {
             }
           />
         ) : (
-          <EmptyReading onPick={() => goToTab('library')} />
+          <EmptyReading onPick={() => goToTab('library')} onOther={() => setOtherOpen(true)} />
         )}
       </View>
 
       <ProgressSheet visible={activeEntry !== null} onClose={() => setActiveEntry(null)} entry={activeEntry} />
+      <StartOtherBookSheet visible={otherOpen} onClose={() => setOtherOpen(false)} />
     </View>
   );
 }
@@ -348,12 +365,44 @@ function FriendsNow() {
   );
 }
 
-/** Nothing being read: a small stack of covers and one clear way to pick a book. */
-function EmptyReading({ onPick }: { onPick: () => void }) {
+/** Nothing being read: a small stack of covers and two clear ways to start a book: from the library, or one that is not in it. */
+function EmptyReading({ onPick, onOther }: { onPick: () => void; onOther: () => void }) {
   const theme = useTheme();
   const { t } = useI18n();
   const { pagePadding } = useLayout();
   const card = { width: 76, height: 114, position: 'absolute' as const, borderRadius: theme.radius.sm };
+
+  const door = (icon: keyof typeof Ionicons.glyphMap, title: string, hint: string, onPress: () => void, primary: boolean) => (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: theme.spacing.md,
+          padding: theme.spacing.lg - 2,
+          borderRadius: theme.radius.xl,
+          borderWidth: 1,
+          borderColor: primary ? '#1F5C4A' : theme.colors.border,
+          backgroundColor: primary ? '#1F5C4A' : theme.colors.surfaceRaised,
+        },
+        pressed && { opacity: 0.85 },
+      ]}
+    >
+      <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? 'rgba(255,255,255,0.18)' : theme.colors.surfaceSunken }}>
+        <Ionicons name={icon} size={22} color={primary ? '#FFFFFF' : theme.colors.text} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text variant="bodyStrong" style={{ color: primary ? '#FFFFFF' : theme.colors.text }}>
+          {title}
+        </Text>
+        <Text variant="caption" style={{ color: primary ? 'rgba(255,255,255,0.8)' : theme.colors.textMuted }}>
+          {hint}
+        </Text>
+      </View>
+    </Pressable>
+  );
 
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: pagePadding + 8, paddingBottom: 60, gap: theme.spacing.sm }}>
@@ -366,9 +415,12 @@ function EmptyReading({ onPick }: { onPick: () => void }) {
         {t('reading.empty')}
       </Text>
       <Text variant="body" color="textMuted" style={{ textAlign: 'center' }}>
-        {t('reading.emptyBodyPick')}
+        {t('reading.emptyBodyBoth')}
       </Text>
-      <Button title={t('reading.pickBook')} onPress={onPick} style={{ marginTop: theme.spacing.md, alignSelf: 'stretch' }} />
+      <View style={{ alignSelf: 'stretch', gap: theme.spacing.sm + 2, marginTop: theme.spacing.lg }}>
+        {door('library-outline', t('reading.fromLibrary'), t('reading.fromLibraryHint'), onPick, true)}
+        {door('add', t('reading.anotherBook'), t('reading.anotherBookHint'), onOther, false)}
+      </View>
     </View>
   );
 }
@@ -423,6 +475,34 @@ function ReadingTabRow({ count }: { count: number }) {
   );
 }
 
+/** 80 → "1 h 20", 45 → "45 min", in the reader's language. */
+function formatListening(minutes: number, t: ReturnType<typeof useI18n>['t']): string {
+  const { hours, minutes: rest } = hoursAndMinutes(minutes);
+  return hours > 0 ? t('reading.timer.hoursMinutes', { hours, minutes: rest }) : t('reading.timer.minutesShort', { count: rest });
+}
+
+/** Small marks under the title for an e-book, an audiobook, or a book that is borrowed, from a library or online. */
+function FormatMarks({ entry }: { entry: LibraryEntry }) {
+  const theme = useTheme();
+  const { t } = useI18n();
+  const format = entry.format ?? 'paper';
+  const origin = entry.origin ?? 'mine';
+  const chip = (key: string, text: string, icon?: keyof typeof Ionicons.glyphMap) => (
+    <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: theme.colors.surfaceSunken, borderRadius: theme.radius.pill, paddingHorizontal: 12, paddingVertical: 4 }}>
+      {icon ? <Ionicons name={icon} size={13} color={theme.colors.textMuted} /> : null}
+      <Text variant="micro" color="textMuted" style={{ fontWeight: '700' }}>
+        {text}
+      </Text>
+    </View>
+  );
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: theme.spacing.sm }}>
+      {format !== 'paper' ? chip('format', t(`other.format.${format}`), format === 'audio' ? 'headset-outline' : 'phone-portrait-outline') : null}
+      {origin === 'borrowed' && entry.borrowed_from ? chip('origin', t('other.borrowedFromLine', { name: entry.borrowed_from })) : origin !== 'mine' ? chip('origin', t(`other.origin.${origin}`)) : null}
+    </View>
+  );
+}
+
 const COVER_GAP = 12;
 
 /**
@@ -447,6 +527,14 @@ function ReadingCarousel({ entries, onUpdate }: { entries: LibraryEntry[]; onUpd
   const percent = effectivePercent(entry);
   const clamped = percent == null ? null : Math.max(0, Math.min(100, percent));
   const total = effectiveTotal(entry);
+  // "93 / 111" for a book with pages, "1 h 20 / 6 h 40" for an audiobook with a known length.
+  const progressText = (() => {
+    if (isAudio(entry)) {
+      const listened = listenedMinutes(entry);
+      return listened != null && entry.duration_minutes ? `${formatListening(listened, t)} / ${formatListening(entry.duration_minutes, t)}` : null;
+    }
+    return total && entry.current_page ? `${entry.current_page} / ${total}` : null;
+  })();
 
   // A book finished or removed while the row is on a later one.
   useEffect(() => {
@@ -503,6 +591,7 @@ function ReadingCarousel({ entries, onUpdate }: { entries: LibraryEntry[]; onUpd
             {formatAuthors(entry.authors)}
           </Text>
         ) : null}
+        {hasFormatMark(entry) ? <FormatMarks entry={entry} /> : null}
       </View>
 
       {clamped != null ? (
@@ -513,14 +602,14 @@ function ReadingCarousel({ entries, onUpdate }: { entries: LibraryEntry[]; onUpd
             </View>
             <Text variant="label" style={{ fontWeight: '700' }}>{`${clamped}%`}</Text>
           </View>
-          {entry.date_started || (total && entry.current_page) ? (
+          {entry.date_started || progressText ? (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: theme.spacing.md, marginTop: 4 }}>
               <Text variant="caption" color="textMuted" numberOfLines={1} style={{ flexShrink: 1 }}>
                 {formatDateNumeric(entry.date_started)}
               </Text>
-              {total && entry.current_page ? (
+              {progressText ? (
                 <Text variant="caption" color="textMuted">
-                  {`${entry.current_page} / ${total}`}
+                  {progressText}
                 </Text>
               ) : null}
             </View>

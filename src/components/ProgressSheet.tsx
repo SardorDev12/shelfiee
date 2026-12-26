@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Button, Sheet, Text, TextField } from '@/components/ui';
 import { confirmDialog } from '@/features/dialog/dialog';
 import { celebrateFinish } from '@/features/reading/celebration';
+import { hoursAndMinutes, isAudio, listenedMinutes, percentFromListened, toMinutes } from '@/lib/bookFormat';
 import { useI18n } from '@/lib/i18n';
 import { useUpdateReadingProgress, useUpdateUserBook } from '@/lib/queries/library';
 import { useTheme } from '@/theme';
@@ -31,7 +32,7 @@ export function ProgressSheet({ visible, onClose, entry }: { visible: boolean; o
       updateProgress.mutate(
         {
           userBookId: book.id,
-          patch: { reading_status: 'finished', date_finished: book.date_finished ?? new Date().toISOString().slice(0, 10) },
+          patch: { reading_status: 'finished', date_finished: book.date_finished ?? new Date().toISOString().slice(0, 10), ...(isAudio(book) ? { progress_percent: 100 } : {}) },
         },
         { onSuccess: () => celebrateFinish({ id: book.id, title: book.title, authors: book.authors }) }
       );
@@ -40,7 +41,22 @@ export function ProgressSheet({ visible, onClose, entry }: { visible: boolean; o
 
   return (
     <Sheet visible={visible} onClose={onClose} title={t('reading.updateProgress')}>
-      {entry ? (
+      {entry && isAudio(entry) ? (
+        <AudioProgressForm
+          key={`${entry.id}-${entry.updated_at}`}
+          entry={entry}
+          saving={updateProgress.isPending}
+          onSave={async (percent) => {
+            if (percent !== null && percent !== (entry.progress_percent ?? null)) {
+              await updateProgress.mutateAsync({ userBookId: entry.id, patch: { progress_percent: percent, current_page: null } });
+            }
+            onClose();
+          }}
+          onFinish={entry.reading_status === 'finished' ? undefined : () => finish(entry)}
+          theme={theme}
+          t={t}
+        />
+      ) : entry ? (
         <ProgressSheetForm
           key={`${entry.id}-${entry.updated_at}`}
           entry={entry}
@@ -153,3 +169,57 @@ function ProgressSheetForm({
   );
 }
 
+
+/**
+ * Audiobook progress: how long the reader has listened, in hours and minutes (turned into a percent of the
+ * book's length), or a plain percent when the length is not known. Nothing here counts as "pages read".
+ */
+function AudioProgressForm({
+  entry,
+  onSave,
+  onFinish,
+  saving,
+  theme,
+  t,
+}: {
+  entry: LibraryEntry;
+  onSave: (percent: number | null) => void | Promise<void>;
+  onFinish?: () => void;
+  saving: boolean;
+  theme: ReturnType<typeof useTheme>;
+  t: ReturnType<typeof useI18n>['t'];
+}) {
+  const duration = entry.duration_minutes ?? null;
+  const start = hoursAndMinutes(listenedMinutes(entry) ?? 0);
+  const [hours, setHours] = useState(String(start.hours));
+  const [minutes, setMinutes] = useState(String(start.minutes));
+  const [percentText, setPercentText] = useState(entry.progress_percent != null ? String(entry.progress_percent) : '');
+
+  const percent = duration ? percentFromListened(toMinutes(hours, minutes), duration) : percentText.trim() === '' ? null : Math.min(100, Math.max(0, Math.round(Number(percentText) || 0)));
+  const total = duration ? hoursAndMinutes(duration) : null;
+
+  return (
+    <View style={{ gap: theme.spacing.lg }}>
+      {duration ? (
+        <>
+          <Text variant="label" color="textMuted">
+            {t('audio.listened')}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+            <TextField containerStyle={{ flex: 1 }} label={t('other.hours')} value={hours} onChangeText={(v) => setHours(v.replace(/[^0-9]/g, '').slice(0, 3))} keyboardType="number-pad" inputMode="numeric" selectTextOnFocus />
+            <TextField containerStyle={{ flex: 1 }} label={t('other.minutes')} value={minutes} onChangeText={(v) => setMinutes(v.replace(/[^0-9]/g, '').slice(0, 2))} keyboardType="number-pad" inputMode="numeric" selectTextOnFocus />
+          </View>
+          <Text variant="caption" color="textMuted">
+            {`${t('audio.of', { total: t('reading.timer.hoursMinutes', { hours: total?.hours ?? 0, minutes: total?.minutes ?? 0 }) })}${percent !== null ? ` · ${percent}%` : ''}`}
+          </Text>
+        </>
+      ) : (
+        <TextField label={t('audio.percent')} value={percentText} onChangeText={(v) => setPercentText(v.replace(/[^0-9]/g, '').slice(0, 3))} keyboardType="number-pad" inputMode="numeric" />
+      )}
+      <View style={{ gap: theme.spacing.sm }}>
+        <Button title={t('common.save')} fullWidth loading={saving} onPress={() => void onSave(percent)} />
+        {onFinish ? <Button title={t('reading.actionFinish')} variant="tint" icon="checkmark" fullWidth onPress={onFinish} /> : null}
+      </View>
+    </View>
+  );
+}

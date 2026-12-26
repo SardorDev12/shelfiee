@@ -9,7 +9,7 @@ import { BookCover } from '@/components/BookCover';
 import { CoMembersRow } from '@/components/CoMembersRow';
 import { CoLobby } from '@/features/partners/CoLobby';
 import { ProgressRing } from '@/components/ProgressRing';
-import { Button, Text } from '@/components/ui';
+import { Button, Text, TextField } from '@/components/ui';
 import { confirmDialog } from '@/features/dialog/dialog';
 import { useDailyGoal } from '@/features/reading/readingGoal';
 import { recordReadingMinutes, useMinutesLog } from '@/features/reading/readingMinutes';
@@ -34,6 +34,7 @@ import {
 } from '@/features/reading/readingTimer';
 import { describeError } from '@/lib/errors';
 import { celebrateFinish } from '@/features/reading/celebration';
+import { hoursAndMinutes, isAudio, listenedMinutes, percentFromListened, toMinutes } from '@/lib/bookFormat';
 import { useI18n } from '@/lib/i18n';
 import { useLibrary, useUpdateReadingProgress } from '@/lib/queries/library';
 import { useLayout, useTheme } from '@/theme';
@@ -372,10 +373,26 @@ function DoneView({ entry, minutes }: { entry: import('@/types/database').Librar
   const page = Math.max(0, Math.floor(Number(pageText) || 0));
   const clamped = total ? Math.min(page, total) : page;
 
+  // An audiobook is followed in time, not pages: what was listened to before, plus this session.
+  const audio = entry ? isAudio(entry) : false;
+  const duration = entry?.duration_minutes ?? null;
+  const [listenedParts] = useState(() => {
+    const before = entry ? (listenedMinutes(entry) ?? 0) : 0;
+    const now = duration ? Math.min(duration, before + Math.round(minutes)) : before + Math.round(minutes);
+    return hoursAndMinutes(now);
+  });
+  const [hoursText, setHoursText] = useState(String(listenedParts.hours));
+  const [minutesText, setMinutesText] = useState(String(listenedParts.minutes));
+  const audioPercent = duration ? percentFromListened(toMinutes(hoursText, minutesText), duration) : null;
+
   async function save() {
     setError(null);
     try {
-      if (entry && clamped !== startPage) {
+      if (entry && audio) {
+        if (audioPercent !== null && audioPercent !== (entry.progress_percent ?? null)) {
+          await updateProgress.mutateAsync({ userBookId: entry.id, patch: { progress_percent: audioPercent, current_page: null } });
+        }
+      } else if (entry && clamped !== startPage) {
         await updateProgress.mutateAsync({
           userBookId: entry.id,
           patch: { current_page: clamped > 0 ? clamped : null, progress_percent: null },
@@ -395,8 +412,7 @@ function DoneView({ entry, minutes }: { entry: import('@/types/database').Librar
       await updateProgress.mutateAsync({
         userBookId: entry.id,
         patch: {
-          current_page: total ? total : clamped > 0 ? clamped : null,
-          progress_percent: null,
+          ...(audio ? { current_page: null, progress_percent: 100 } : { current_page: total ? total : clamped > 0 ? clamped : null, progress_percent: null }),
           reading_status: 'finished',
           date_finished: entry.date_finished ?? new Date().toISOString().slice(0, 10),
         },
@@ -426,10 +442,25 @@ function DoneView({ entry, minutes }: { entry: import('@/types/database').Librar
             {t('reading.timer.doneMinutes', { minutes })}
           </Text>
           <Text variant="title" style={{ color: C.text, textAlign: 'center' }}>
-            {t('reading.timer.pageQuestion')}
+            {audio ? t('audio.listened') : t('reading.timer.pageQuestion')}
           </Text>
         </View>
 
+        {audio ? (
+          <View style={[styles.pagePanel, { backgroundColor: C.surfaceRaised, borderColor: C.border }]}>
+            <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
+              <View style={{ flex: 1 }}>
+                <TextField label={t('other.hours')} value={hoursText} onChangeText={(v) => setHoursText(v.replace(/[^0-9]/g, '').slice(0, 3))} keyboardType="number-pad" inputMode="numeric" selectTextOnFocus />
+              </View>
+              <View style={{ flex: 1 }}>
+                <TextField label={t('other.minutes')} value={minutesText} onChangeText={(v) => setMinutesText(v.replace(/[^0-9]/g, '').slice(0, 2))} keyboardType="number-pad" inputMode="numeric" selectTextOnFocus />
+              </View>
+            </View>
+            <Text variant="caption" style={{ color: C.textMuted, textAlign: 'center' }}>
+              {duration ? `${t('audio.of', { total: t('reading.timer.hoursMinutes', { hours: Math.floor(duration / 60), minutes: duration % 60 }) })}${audioPercent !== null ? ` · ${audioPercent}%` : ''}` : ' '}
+            </Text>
+          </View>
+        ) : (
         <View style={[styles.pagePanel, { backgroundColor: C.surfaceRaised, borderColor: C.border }]}>
           <View style={[styles.pageField, { borderColor: C.primary, backgroundColor: C.background }]}>
             <TextInput
@@ -456,6 +487,7 @@ function DoneView({ entry, minutes }: { entry: import('@/types/database').Librar
             </View>
           ) : null}
         </View>
+        )}
 
         <Text variant="caption" style={{ color: C.textMuted, textAlign: 'center' }}>
           {[t('reading.timer.todayMinutes', { count: today }), t('reading.timer.todayGoal', { percent: goalPercent }), streak > 0 ? t('reading.timer.streakShort', { count: streak }) : null]

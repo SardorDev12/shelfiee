@@ -95,6 +95,10 @@ export const BookCard = memo(function BookCard({
 
         <View style={styles.meta}>
           <Chip readOnly tone={STATUS_TONE[entry.reading_status]} label={t(`status.${entry.reading_status}`)} />
+          {entry.format && entry.format !== 'paper' ? (
+            <Chip readOnly icon={entry.format === 'audio' ? 'headset-outline' : 'phone-portrait-outline'} label={t(`other.format.${entry.format}`)} />
+          ) : null}
+          {entry.origin && entry.origin !== 'mine' ? <Chip readOnly label={t(`other.origin.${entry.origin}`)} /> : null}
           {isListed ? (
             <Chip
               readOnly

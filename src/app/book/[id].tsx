@@ -9,6 +9,7 @@ import { ListingSheet } from '@/components/ListingSheet';
 import { FinishDateSheet } from '@/components/FinishDateSheet';
 import { ProgressSheet } from '@/components/ProgressSheet';
 import { PlanYearField } from '@/components/PlanYearField';
+import { hasFormatMark } from '@/lib/bookFormat';
 import {
   AuthorsField,
   BackHeader,
@@ -507,7 +508,8 @@ export default function BookDetailScreen() {
           />
         ) : null}
 
-        {/* Listing ---------------------------------------------------------- */}
+        {/* Listing: only for a paper book of the reader's own. An e-book, an audiobook or a borrowed book is never offered. */}
+        {!hasFormatMark(entry) ? (
         <Card>
           <SectionHeader
             title={t('book.listing')}
@@ -553,6 +555,7 @@ export default function BookDetailScreen() {
             </Text>
           )}
         </Card>
+        ) : null}
 
         {/* Categories -------------------------------------------------------
             Saved straight away rather than behind a Save button: these are one

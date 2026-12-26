@@ -123,6 +123,8 @@ export type AddBookInput = {
   condition?: UserBook['condition'];
   /** Set to share this copy with the signed-in user's household (0015_households.sql). */
   householdId?: string | null;
+  /** E-book, audiobook, borrowed or online read (0054_book_formats.sql); left out for an ordinary paper book. */
+  extras?: { format: 'paper' | 'ebook' | 'audio'; origin: 'mine' | 'borrowed' | 'library' | 'online'; borrowed_from: string | null; duration_minutes: number | null };
 };
 
 /**
@@ -136,12 +138,10 @@ export function useAddBook() {
   const { user } = useAuth();
 
   return useMutation({
-    mutationFn: async ({ candidate, shelfNote, readingStatus, condition, householdId }: AddBookInput) => {
+    mutationFn: async ({ candidate, shelfNote, readingStatus, condition, householdId, extras }: AddBookInput) => {
       if (!user) throw new Error('Not signed in');
 
-      const { data, error } = await supabase
-        .from('user_books')
-        .insert({
+      const row = {
           user_id: user.id,
           isbn13: candidate.isbn13,
           isbn10: candidate.isbn10,
@@ -159,13 +159,15 @@ export function useAddBook() {
           shelf_note: shelfNote?.trim() || null,
           condition: condition ?? null,
           household_id: householdId ?? null,
-        })
-        .select('id')
-        .single();
+      };
+      const insert = (values: object) => supabase.from('user_books').insert(values as never).select('id').single();
+      let { data, error } = await insert(extras ? { ...row, ...extras } : row);
+      // The format columns come with 0054_book_formats.sql: before it is run the book is still added, as a plain copy.
+      if (error && extras && /column|schema cache/i.test(error.message)) ({ data, error } = await insert(row));
 
       if (error) throw error;
 
-      const userBookId = data.id as string;
+      const userBookId = (data as { id: string }).id;
 
       // Reading status/progress live on the creator's own reading_progress
       // row now, not on user_books (0020_reading_progress.sql — per-person,
