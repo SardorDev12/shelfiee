@@ -1,3 +1,5 @@
+import { AiButton } from '@/features/ai/AiButton';
+import { useHideOnScroll } from '@/features/ai/scrollHide';
 import Ionicons from '@/components/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
@@ -236,6 +238,7 @@ export default function LibraryScreen() {
   const galleryRowGap = gutter;
 
   const listRef = useRef<FlatList<LibraryEntry>>(null);
+  const ai = useHideOnScroll();
 
   // "Want to read" can be narrowed to the year a book is planned for.
   const [plannedYear, setPlannedYear] = useState<PlannedYearFilter>('all');
@@ -612,7 +615,10 @@ export default function LibraryScreen() {
           },
         ]}
         scrollEventThrottle={64}
-        onScroll={reportScrollTop}
+        onScroll={(event) => {
+          reportScrollTop(event);
+          ai.onScroll(event);
+        }}
         // Keep fewer rows alive at once and build them in small batches: with hundreds
         // of books (each with a cover image) the defaults render too much per frame.
         initialNumToRender={10}
@@ -657,6 +663,8 @@ export default function LibraryScreen() {
       />
       </View>
     </View>
+
+      {selectMode ? null : <AiButton hidden={ai.hidden} onAsked={() => goToTab('index')} />}
 
       {/* A large "select all" batch (see BULK_ACTION_CHUNK_SIZE in
           lib/queries/library.ts) can take several chunked round trips —

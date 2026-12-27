@@ -5,6 +5,10 @@ import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BookCover } from '@/components/BookCover';
+import { AiButton } from '@/features/ai/AiButton';
+import { useNextReadAsked } from '@/features/ai/nextRead';
+import { NextReadCard } from '@/features/ai/NextReadCard';
+import { useHideOnScroll } from '@/features/ai/scrollHide';
 import { YearBanner } from '@/components/YearBanner';
 import { useYearSeen } from '@/features/yearReview/seen';
 import { reviewYearToOffer } from '@/lib/yearInReview';
@@ -79,6 +83,19 @@ export default function ReadingTrackerScreen() {
   const yearSeen = useYearSeen(offerYear);
   const showYear = offerYear != null && !yearSeen;
 
+  // Asking for a suggestion (here or on another tab) scrolls down to the card.
+  const ai = useHideOnScroll();
+  const asked = useNextReadAsked();
+  const listRef = useRef<FlatList<never>>(null);
+  const cardY = useRef(0);
+  const handled = useRef(asked);
+  useEffect(() => {
+    if (asked === handled.current) return;
+    handled.current = asked;
+    const timer = setTimeout(() => listRef.current?.scrollToOffset({ offset: Math.max(0, cardY.current - 16), animated: true }), 250);
+    return () => clearTimeout(timer);
+  }, [asked]);
+
   if (isPending) return <ScreenSkeleton />;
 
   return (
@@ -121,12 +138,16 @@ export default function ReadingTrackerScreen() {
         </View>
 
         <FlatList
-          data={[]}
+          ref={listRef}
+          data={[] as never[]}
           showsVerticalScrollIndicator={false}
           renderItem={() => null}
-          onScroll={reportScrollTop}
+          onScroll={(event) => {
+            reportScrollTop(event);
+            ai.onScroll(event);
+          }}
           scrollEventThrottle={16}
-          contentContainerStyle={{ paddingHorizontal: pagePadding, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing['2xl'] }}
+          contentContainerStyle={{ paddingHorizontal: pagePadding, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing['4xl'] }}
           ListHeaderComponent={
             <View style={[styles.column, { gap: theme.spacing.lg }]}>
               {showYear ? <YearBanner year={offerYear} /> : null}
@@ -144,12 +165,17 @@ export default function ReadingTrackerScreen() {
                 <DailyGoalCard />
               </View>
               <YearGoalCard done={finishedThisYear} />
+              <View onLayout={(event) => (cardY.current = event.nativeEvent.layout.y)}>
+                <NextReadCard onOpen={(entry) => router.push(`/book/${entry.id}`)} />
+              </View>
               <FinishedShelf entries={finished} />
               <FriendsNow />
             </View>
           }
         />
       </View>
+
+      <AiButton hidden={ai.hidden} />
 
       <ProgressSheet visible={activeEntry !== null} onClose={() => setActiveEntry(null)} entry={activeEntry} />
       <StartOtherBookSheet visible={otherOpen} onClose={() => setOtherOpen(false)} />
