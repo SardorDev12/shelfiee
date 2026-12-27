@@ -141,9 +141,11 @@ Deno.serve(async (request) => {
     'To-read list:',
     ...candidates.map((book, index) => `${index + 1}. ${line(book)}`),
     '',
-    `Choose one book (its number). Write "reason" in ${language}: one plain sentence of at most 14 words saying how it`,
-    'connects to what they read. Do not repeat its title or author, do not promise they will like it, and do not invent',
-    'facts, ratings or statistics.',
+    `Choose one book (its number). Write "reason" in ${language}: one friendly sentence of at most 14 words that`,
+    'recommends the book to the reader, the way a friend would. Speak to them directly as "you" (polite "siz" in Uzbek,',
+    '"вы" in Russian), and invite them to read it. Good: "Qisqa va ta‘sirli qissa izlasangiz, buni o‘qib ko‘ring." Bad,',
+    'because it is an analysis: "Bu asar o‘quvchi o‘qigan qissalarga o‘xshaydi." Never write "the reader" or',
+    '"o‘quvchi". Do not repeat the title or author, do not promise they will like it, and do not invent facts.',
   ].join('\n');
 
   try {
