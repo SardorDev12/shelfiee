@@ -9,9 +9,11 @@ export type RatingProps = {
   size?: number;
   /** Display-only — no press targets, tighter spacing. */
   readOnly?: boolean;
+  /** A rating that cannot be cleared: tapping the current star keeps it. */
+  required?: boolean;
 };
 
-export function Rating({ value, onChange, size = 28, readOnly = false }: RatingProps) {
+export function Rating({ value, onChange, size = 28, readOnly = false, required = false }: RatingProps) {
   const theme = useTheme();
   const stars = [1, 2, 3, 4, 5];
 
@@ -31,7 +33,7 @@ export function Rating({ value, onChange, size = 28, readOnly = false }: RatingP
             key={star}
             // Tapping the current rating clears it, so a misplaced tap is undoable
             // without hunting for a separate "remove rating" control.
-            onPress={() => onChange(value === star ? null : star)}
+            onPress={() => onChange(value === star && !required ? null : star)}
             hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel={`${star}`}

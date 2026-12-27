@@ -867,7 +867,11 @@ function ReviewSheet({
   const theme = useTheme();
   const { t } = useI18n();
 
-  const [rating, setRating] = useState(initialRating);
+  // A finished book always has a rating; 3 stars until the reader picks one.
+  const [rating, setRating] = useState(initialRating ?? 3);
+  useEffect(() => {
+    if (visible) setRating(initialRating ?? 3);
+  }, [visible, initialRating]);
   const [review, setReview] = useState(initialReview ?? '');
 
   return (
@@ -877,7 +881,7 @@ function ReviewSheet({
           <Text variant="label" color="textMuted">
             {t('book.rating')}
           </Text>
-          <Rating value={rating} onChange={setRating} />
+          <Rating value={rating} onChange={(value) => setRating(value ?? 3)} required />
         </View>
 
         <TextField

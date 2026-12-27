@@ -59,7 +59,7 @@ function Celebration({ book }: { book: { id: string; title: string; authors: str
 
   const clock = useRef(new Animated.Value(0)).current;
   const bar = useRef(new Animated.Value(0)).current;
-  const [rating, setRating] = useState(0);
+  const [rating, setRating] = useState(3);
   const [finished, setFinished] = useState(false);
 
   // Confetti: fixed angles, distances and spins per piece, so the burst is even and the same every time.
