@@ -50,18 +50,30 @@ const clean = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 120);
 const line = (book: Book) =>
   `${clean(book.title)} by ${clean((book.authors ?? []).join(', ') || 'unknown')}${book.page_count ? `, ${book.page_count} pages` : ''}`;
 
-/** Main model, main model again after a moment, then the lighter one. */
+/**
+ * Main model, main model again if it was busy, then the lighter one. A model
+ * that is too slow to answer is not asked twice: the lighter one goes next.
+ */
 async function generate(body: string): Promise<Response> {
   const attempts = [GEMINI_MODEL, GEMINI_MODEL, GEMINI_FALLBACK_MODEL];
   let failure = '';
-  for (const [index, model] of attempts.entries()) {
+  for (let index = 0; index < attempts.length; index += 1) {
+    const model = attempts[index]!;
     if (index === 1) await new Promise((resolve) => setTimeout(resolve, 1500));
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-      signal: AbortSignal.timeout(12_000),
-      body,
-    });
+    let response: Response;
+    try {
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+        signal: AbortSignal.timeout(20_000),
+        body,
+      });
+    } catch (error) {
+      failure = `Gemini no answer (${model}): ${String(error)}`;
+      console.warn(failure);
+      if (index === 0) index = 1; // skip the second try of the same slow model
+      continue;
+    }
     if (response.ok) return response;
     failure = `Gemini ${response.status} (${model}): ${(await response.text()).slice(0, 300)}`;
     console.warn(failure);
