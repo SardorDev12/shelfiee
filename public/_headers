@@ -9,6 +9,10 @@
 # class, so disallowing inline styles would break the entire app's
 # rendering, not just tighten security.
 #
+# The sha256 allows exactly one inline script, the line Expo's static export adds
+# to every page: globalThis.__EXPO_ROUTER_HYDRATE__=true; (if an Expo upgrade
+# changes it, the browser console names the new hash).
+#
 # img-src allows any https: origin rather than naming hosts one by one —
 # book covers come from Google Books, Open Library, and user uploads to
 # Supabase storage, and Google/Open Library's own cover CDNs are not fixed,
@@ -21,7 +25,7 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), microphone=(), payment=(), usb=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cloudflareinsights.com https://www.googleapis.com https://openlibrary.org https://covers.openlibrary.org; base-uri 'self'; form-action 'self'; object-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-67fhrP0+BkBqmgGGXTtgiVO/9EQs3QruYNU/7fnRkI8=' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cloudflareinsights.com https://www.googleapis.com https://openlibrary.org https://covers.openlibrary.org; base-uri 'self'; form-action 'self'; object-src 'none'
 
 # Files under /_expo/static and /assets have a content hash in their name, so a
 # given URL never changes: browsers (and Cloudflare) may keep them for a year
