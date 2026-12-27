@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { BookCover } from '@/components/BookCover';
 import Ionicons from '@/components/Ionicons';
 import { Button, Skeleton, Text } from '@/components/ui';
-import { askNextRead, useNextRead } from '@/features/ai/nextRead';
+import { askNextRead, dismissNextRead, useNextRead } from '@/features/ai/nextRead';
 import { openAddBook } from '@/features/add/addFlow';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { formatAuthors } from '@/lib/format';
@@ -12,30 +12,29 @@ import { useLibrary, useUpdateReadingProgress } from '@/lib/queries/library';
 import { useTheme } from '@/theme';
 import type { LibraryEntry } from '@/types/database';
 
-const PLANK = 12;
-const SPINES = ['#8A4B1F', '#2F5D62'];
-
-function Shelf({ children }: { children: React.ReactNode }) {
+function Shelf({ children, below }: { children: React.ReactNode; below?: React.ReactNode }) {
   const theme = useTheme();
   return (
     <View style={[styles.shelf, { backgroundColor: theme.scheme === 'dark' ? '#1B3F33' : '#DDE9E2' }]}>
       <View style={styles.stand}>{children}</View>
       <View style={styles.plank} />
+      {below}
     </View>
   );
 }
 
-/** An alternative, standing on the shelf as a book spine. */
-function Spine({ entry, index, onPress }: { entry: LibraryEntry; index: number; onPress: () => void }) {
-  const height = 128 + index * 16;
+function Header() {
+  const theme = useTheme();
+  const { t } = useI18n();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={entry.title} style={[styles.spine, { height, backgroundColor: SPINES[index % SPINES.length] }]}>
-      <View style={[styles.spineText, { width: height - 16 }]}>
-        <Text variant="micro" numberOfLines={1} style={{ color: '#FCFAF5', textAlign: 'center' }}>
-          {entry.title}
-        </Text>
-      </View>
-    </Pressable>
+    <View style={styles.header}>
+      <Text variant="heading" style={{ flex: 1 }}>
+        {t('ai.next.title')}
+      </Text>
+      <Pressable onPress={dismissNextRead} accessibilityRole="button" accessibilityLabel={t('common.cancel')} hitSlop={8} style={styles.close}>
+        <Ionicons name="close" size={20} color={theme.colors.textMuted} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -51,19 +50,23 @@ export function NextReadCard({ onOpen }: { onOpen: (entry: LibraryEntry) => void
   if (next.status === 'idle' || !user || !library) return null;
   if (next.status === 'ready' && next.userId !== user.id) return null;
 
-  const title = (
-    <Text variant="heading" style={{ marginBottom: theme.spacing.md }}>
-      {t('ai.next.title')}
-    </Text>
-  );
-
   if (next.status === 'loading') {
     return (
       <View>
-        {title}
-        <Skeleton height={192} radius={16} />
-        <Skeleton height={20} width="60%" style={{ marginTop: 16 }} />
-        <Skeleton height={16} width="90%" style={{ marginTop: 12 }} />
+        <Header />
+        <Shelf
+          below={
+            <Text variant="label" color="textMuted" style={styles.reason}>
+              {t('ai.next.thinking')}
+            </Text>
+          }
+        >
+          <Skeleton width={96} height={144} />
+          <View style={styles.facts}>
+            <Skeleton height={20} width="80%" />
+            <Skeleton height={14} width="55%" style={{ marginTop: theme.spacing.sm }} />
+          </View>
+        </Shelf>
       </View>
     );
   }
@@ -71,7 +74,7 @@ export function NextReadCard({ onOpen }: { onOpen: (entry: LibraryEntry) => void
   if (next.status === 'empty') {
     return (
       <View>
-        {title}
+        <Header />
         <Shelf>
           <View style={[styles.slot, { borderColor: theme.colors.primary }]}>
             <Ionicons name="add" size={24} color={theme.colors.primary} />
@@ -88,63 +91,64 @@ export function NextReadCard({ onOpen }: { onOpen: (entry: LibraryEntry) => void
   const entry = library.find((book) => book.id === next.entryId);
   // Started or removed since it was suggested: nothing to offer any more.
   if (!entry || entry.reading_status !== 'want_to_read') return null;
-  const alternatives = next.alternativeIds
-    .map((id) => library.find((book) => book.id === id))
-    .filter((book): book is LibraryEntry => Boolean(book));
+  // No more suggestions today: no "another" button, just say so.
+  const usedUp = next.note === 'limit' || next.remaining === 0;
 
   return (
     <View>
-      {title}
-      <Shelf>
+      <Header />
+      <Shelf
+        below={
+          next.reason ? (
+            <Text variant="label" style={[styles.reason, { fontWeight: '400' }]}>
+              {next.reason}
+            </Text>
+          ) : null
+        }
+      >
         <Pressable onPress={() => onOpen(entry)} accessibilityRole="button" accessibilityLabel={entry.title}>
-          <BookCover uri={entry.cover_url} title={entry.title} authors={entry.authors} width={112} />
-          <View pointerEvents="none" style={styles.ribbon}>
-            <Ionicons name="bookmark" size={36} color="#E0C179" />
-          </View>
+          <BookCover uri={entry.cover_url} title={entry.title} authors={entry.authors} width={96} />
         </Pressable>
-        <View style={{ flex: 1 }} />
-        {alternatives.map((book, index) => (
-          <Spine key={book.id} entry={book} index={index} onPress={() => onOpen(book)} />
-        ))}
+        <View style={styles.facts}>
+          <Text variant="heading" numberOfLines={3}>
+            {entry.title}
+          </Text>
+          <Text variant="caption" color="textMuted" numberOfLines={2}>
+            {formatAuthors(entry.authors)}
+          </Text>
+          {entry.page_count ? (
+            <Text variant="caption" color="textMuted">
+              {t('reading.statsPagesCount', { count: entry.page_count })}
+            </Text>
+          ) : null}
+        </View>
       </Shelf>
-      <Text variant="title" style={{ marginTop: theme.spacing.lg, fontWeight: '600' }}>
-        {entry.title}
-      </Text>
-      <Text variant="caption" color="textMuted">
-        {[formatAuthors(entry.authors), entry.page_count ? t('reading.statsPagesCount', { count: entry.page_count }) : null].filter(Boolean).join(' · ')}
-      </Text>
-      {next.reason ? (
-        <Text variant="body" style={{ marginTop: theme.spacing.md }}>
-          {next.reason}
+      <View style={styles.actions}>
+        <Button
+          title={t('ai.next.start')}
+          loading={updateProgress.isPending}
+          onPress={() => updateProgress.mutate({ userBookId: entry.id, patch: { reading_status: 'reading', date_started: new Date().toISOString().slice(0, 10) } })}
+          style={{ flex: 1 }}
+        />
+        {usedUp ? null : <Button title={t('ai.next.another')} variant="secondary" onPress={() => void askNextRead(user.id, library, locale)} />}
+      </View>
+      {usedUp || next.note === 'unavailable' ? (
+        <Text variant="caption" color="textMuted" style={{ marginTop: theme.spacing.sm }}>
+          {usedUp ? t('ai.next.limit') : t('ai.next.unavailable')}
         </Text>
       ) : null}
-      <Button
-        title={t('ai.next.start')}
-        block
-        loading={updateProgress.isPending}
-        onPress={() => updateProgress.mutate({ userBookId: entry.id, patch: { reading_status: 'reading', date_started: new Date().toISOString().slice(0, 10) } })}
-        style={{ marginTop: theme.spacing.lg }}
-      />
-      <Button title={t('ai.next.another')} variant="ghost" block onPress={() => void askNextRead(user.id, library, locale)} style={{ marginTop: 4 }} />
-      <Text variant="caption" color="textMuted" align="center">
-        {next.note === 'limit'
-          ? t('ai.next.limit')
-          : next.note === 'unavailable'
-            ? t('ai.next.unavailable')
-            : next.remaining === null
-              ? t('ai.next.pickedByAiOnly')
-              : t('ai.next.pickedByAi', { count: next.remaining })}
-      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
+  close: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', marginRight: -6 },
   shelf: { borderRadius: 16, overflow: 'hidden' },
-  stand: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 20, paddingTop: 24 },
-  plank: { height: PLANK, backgroundColor: '#B88C52', borderTopWidth: 2, borderTopColor: '#D3AA6F' },
-  ribbon: { position: 'absolute', top: -6, right: 10 },
-  spine: { width: 34, borderTopLeftRadius: 3, borderTopRightRadius: 3, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  spineText: { position: 'absolute', transform: [{ rotate: '-90deg' }] },
-  slot: { width: 112, height: 168, borderWidth: 2, borderStyle: 'dashed', borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  stand: { flexDirection: 'row', alignItems: 'flex-end', gap: 16, paddingHorizontal: 16, paddingTop: 16 },
+  plank: { height: 12, backgroundColor: '#B88C52', borderTopWidth: 2, borderTopColor: '#D3AA6F' },
+  facts: { flex: 1, paddingBottom: 12, gap: 2 },
+  reason: { paddingHorizontal: 16, paddingVertical: 12 },
+  actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  slot: { width: 96, height: 144, borderWidth: 2, borderStyle: 'dashed', borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
 });

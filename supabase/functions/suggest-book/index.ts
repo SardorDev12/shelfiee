@@ -141,8 +141,9 @@ Deno.serve(async (request) => {
     'To-read list:',
     ...candidates.map((book, index) => `${index + 1}. ${line(book)}`),
     '',
-    `Choose one book (its number) and up to two alternatives. Write "reason" in ${language}: at most two short sentences,`,
-    'addressed to the reader, based only on the data above. Do not invent facts, ratings or statistics.',
+    `Choose one book (its number). Write "reason" in ${language}: one plain sentence of at most 14 words saying how it`,
+    'connects to what they read. Do not repeat its title or author, do not promise they will like it, and do not invent',
+    'facts, ratings or statistics.',
   ].join('\n');
 
   try {
@@ -156,7 +157,6 @@ Deno.serve(async (request) => {
             properties: {
               pick: { type: 'INTEGER' },
               reason: { type: 'STRING' },
-              alternatives: { type: 'ARRAY', items: { type: 'INTEGER' } },
             },
             required: ['pick', 'reason'],
           },
@@ -170,12 +170,7 @@ Deno.serve(async (request) => {
     const chosen = candidates[Number(parsed.pick) - 1];
     if (!chosen) throw new Error('Gemini picked a number outside the list');
 
-    const alternativeIds = (Array.isArray(parsed.alternatives) ? parsed.alternatives : [])
-      .map((n: number) => candidates[Number(n) - 1]?.id)
-      .filter((id: string | undefined) => id && id !== chosen.id)
-      .slice(0, 2);
-
-    return reply({ entryId: chosen.id, reason: String(parsed.reason ?? '').slice(0, 400), alternativeIds, remaining: left });
+    return reply({ entryId: chosen.id, reason: String(parsed.reason ?? '').slice(0, 200), remaining: left });
   } catch (failure) {
     console.error(failure);
     if (!unlimited) await service.rpc('ai_return_suggestion', { p_user: auth.user.id });
