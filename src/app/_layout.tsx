@@ -25,7 +25,6 @@ import { TopProgressBar } from '@/components/TopProgressBar';
 import { ReadingSync } from '@/features/reading/ReadingSync';
 import { PartnersRealtime } from '@/features/partners/PartnersRealtime';
 import { PresenceBeat } from '@/features/partners/PresenceBeat';
-import { PauseOnLeave } from '@/features/reading/PauseOnLeave';
 import { DialogHost } from '@/components/DialogHost';
 import { WebFocusFix } from '@/components/WebFocusFix';
 import { UpdateAvailableModal } from '@/components/UpdateAvailableModal';
@@ -432,7 +431,6 @@ function RootNavigator() {
       <UpdateAvailableModal />
       <DialogHost />
       <WebFocusFix />
-      <PauseOnLeave />
       <PresenceBeat />
       <PartnersRealtime />
       <ReadingSync />

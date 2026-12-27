@@ -154,19 +154,25 @@ export default function ReadingTimerScreen() {
     });
   }
 
-  // Desktop: Esc closes (asks first, like the Yopish button).
+  /** Leaves the screen and keeps the session running: the Reading tab shows the time and brings it back. */
+  function minimize() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }
+
+  // Desktop: Esc leaves the screen; the timer keeps running.
   useEffect(() => {
     if (Platform.OS !== 'web' || !session || done) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') confirmQuit();
+      if (event.key === 'Escape') minimize();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-    // confirmQuit only reads t and clearSession.
+    // minimize only reads the router.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, done]);
 
-  // Android back: asks before throwing the session away; once done it just closes after saving the minutes.
+  // Android back: leaves the screen and the timer keeps running; once done it just closes after saving the minutes.
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!session) return false;
@@ -174,7 +180,7 @@ export default function ReadingTimerScreen() {
         clearSession();
         return true;
       }
-      confirmQuit();
+      minimize();
       return true;
     });
     return () => subscription.remove();
@@ -207,7 +213,7 @@ export default function ReadingTimerScreen() {
 
   return (
     <View style={[styles.fill, { backgroundColor: C.background, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
-      <TimerTop entry={entry} onClose={confirmQuit} />
+      <TimerTop entry={entry} onClose={minimize} minimizes />
 
       {goalNote ? (
         <View pointerEvents="none" style={[styles.goalNote, { top: insets.top + 76, backgroundColor: C.primary }]}>
@@ -247,6 +253,9 @@ export default function ReadingTimerScreen() {
             {t('reading.timer.hint')}
           </Text>
         )}
+        <Text variant="caption" style={{ color: C.textSubtle, textAlign: 'center', marginTop: 8, paddingHorizontal: 32 }}>
+          {t('reading.timer.background')}
+        </Text>
         {session.coSessionId ? <CoMembersRow sessionId={session.coSessionId} /> : null}
       </View>
 
@@ -260,6 +269,11 @@ export default function ReadingTimerScreen() {
           onPress={paused ? () => resumeSession() : () => pauseSession()}
         />
       </View>
+      <Pressable onPress={confirmQuit} accessibilityRole="button" hitSlop={8} style={{ alignItems: 'center', paddingTop: 14 }}>
+        <Text variant="caption" style={{ color: C.textSubtle }}>
+          {t('reading.timer.stop')}
+        </Text>
+      </Pressable>
     </View>
   );
 }
@@ -293,7 +307,7 @@ function ReadyView({ entry, onStart, onClose }: { entry: import('@/types/databas
 }
 
 /** Top row: a close X on the left (where thumbs and habit expect it), the book in the middle. */
-function TimerTop({ entry, onClose }: { entry: import('@/types/database').LibraryEntry | null; onClose: () => void }) {
+function TimerTop({ entry, onClose, minimizes = false }: { entry: import('@/types/database').LibraryEntry | null; onClose: () => void; minimizes?: boolean }) {
   const { colors: C } = useTheme();
   const { t } = useI18n();
   const { width } = useLayout();
@@ -302,11 +316,11 @@ function TimerTop({ entry, onClose }: { entry: import('@/types/database').Librar
       <Pressable
         onPress={onClose}
         accessibilityRole="button"
-        accessibilityLabel={t('reading.timer.close')}
+        accessibilityLabel={minimizes ? t('reading.timer.minimize') : t('reading.timer.close')}
         hitSlop={6}
         style={({ pressed }) => [styles.closeButton, { backgroundColor: C.surfaceRaised, borderColor: C.border, borderWidth: 1 }, pressed && { opacity: 0.7 }]}
       >
-        <Ionicons name="close" size={22} color={C.text} />
+        <Ionicons name={minimizes ? 'chevron-down' : 'close'} size={22} color={C.text} />
       </Pressable>
       <View style={styles.pillWrap}>
         <View style={[styles.pill, { backgroundColor: C.surfaceRaised, borderColor: C.border }]}>
