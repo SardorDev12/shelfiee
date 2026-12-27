@@ -489,6 +489,7 @@ export const ru: LocaleCatalogue = {
   'ai.next.empty': "Добавьте книги, которые хотите прочитать, и мы посоветуем одну",
   'ai.next.add': "Добавить книгу",
   'ai.next.pickedByAi': "Выбрано ИИ · сегодня осталось {{count}}",
+  'ai.next.pickedByAiOnly': "Выбрано ИИ",
   'ai.next.limit': "Советы ИИ на сегодня закончились, это книга из вашего списка",
   'ai.next.unavailable': "ИИ сейчас недоступен, это книга из вашего списка",
   'reading.timer.hint': 'Отложите телефон и погрузитесь в чтение',

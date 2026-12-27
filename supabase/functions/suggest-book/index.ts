@@ -117,9 +117,16 @@ Deno.serve(async (request) => {
     .slice(0, MAX_HISTORY);
 
   const service = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
-  const { data: left, error: limitError } = await service.rpc('ai_take_suggestion', { p_user: auth.user.id, p_limit: DAILY_LIMIT });
-  if (limitError) return reply({ error: 'not_configured' });
-  if (left < 0) return reply({ error: 'limit', remaining: 0 });
+  // Admins have no daily limit: nothing is counted, and `remaining` is null.
+  const { data: profile } = await service.from('profiles').select('is_admin').eq('id', auth.user.id).maybeSingle();
+  const unlimited = profile?.is_admin === true;
+  let left: number | null = null;
+  if (!unlimited) {
+    const { data, error: limitError } = await service.rpc('ai_take_suggestion', { p_user: auth.user.id, p_limit: DAILY_LIMIT });
+    if (limitError) return reply({ error: 'not_configured' });
+    if (data < 0) return reply({ error: 'limit', remaining: 0 });
+    left = data;
+  }
 
   const prompt = [
     'You help a reader choose the next book from their own to-read list.',
@@ -171,7 +178,7 @@ Deno.serve(async (request) => {
     return reply({ entryId: chosen.id, reason: String(parsed.reason ?? '').slice(0, 400), alternativeIds, remaining: left });
   } catch (failure) {
     console.error(failure);
-    await service.rpc('ai_return_suggestion', { p_user: auth.user.id });
+    if (!unlimited) await service.rpc('ai_return_suggestion', { p_user: auth.user.id });
     return reply({ error: 'ai_unavailable' });
   }
 });

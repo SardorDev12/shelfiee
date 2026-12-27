@@ -131,7 +131,9 @@ export function NextReadCard({ onOpen }: { onOpen: (entry: LibraryEntry) => void
           ? t('ai.next.limit')
           : next.note === 'unavailable'
             ? t('ai.next.unavailable')
-            : t('ai.next.pickedByAi', { count: next.remaining ?? 0 })}
+            : next.remaining === null
+              ? t('ai.next.pickedByAiOnly')
+              : t('ai.next.pickedByAi', { count: next.remaining })}
       </Text>
     </View>
   );

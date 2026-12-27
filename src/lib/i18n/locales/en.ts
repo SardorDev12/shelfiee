@@ -472,6 +472,7 @@ export const en = {
   'ai.next.empty': "Add a few books you want to read, then Shelfiee can suggest one",
   'ai.next.add': "Add a book",
   'ai.next.pickedByAi': "Picked by AI · {{count}} left today",
+  'ai.next.pickedByAiOnly': "Picked by AI",
   'ai.next.limit': "No AI ideas left today, so this one is from your list",
   'ai.next.unavailable': "AI is unavailable, so this one is from your list",
   'reading.timer.hint': 'Put your phone aside and sink into the book',

@@ -475,6 +475,7 @@ export const uz: LocaleCatalogue = {
   'ai.next.empty': "Oʻqish roʻyxatiga kitob qoʻshing, shundan keyin tavsiya beramiz",
   'ai.next.add': "Kitob qoʻshish",
   'ai.next.pickedByAi': "AI tanladi · bugun yana {{count}} ta",
+  'ai.next.pickedByAiOnly': "AI tanladi",
   'ai.next.limit': "Bugungi AI tavsiyalari tugadi, bu kitob roʻyxatingizdan olindi",
   'ai.next.unavailable': "AI hozir ishlamayapti, bu kitob roʻyxatingizdan olindi",
   'reading.timer.hint': 'Telefonni chetga qo‘ying va o‘qishga sho‘ng‘ing',
