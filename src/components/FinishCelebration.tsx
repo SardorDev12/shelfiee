@@ -1,5 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { DEFAULT_RATING } from '@/components/ui/Rating';
 import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -59,7 +60,7 @@ function Celebration({ book }: { book: { id: string; title: string; authors: str
 
   const clock = useRef(new Animated.Value(0)).current;
   const bar = useRef(new Animated.Value(0)).current;
-  const [rating, setRating] = useState(3);
+  const [rating, setRating] = useState(DEFAULT_RATING);
   const [finished, setFinished] = useState(false);
 
   // Confetti: fixed angles, distances and spins per piece, so the burst is even and the same every time.

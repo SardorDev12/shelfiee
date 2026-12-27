@@ -3,6 +3,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
+/** What a finished book gets until the reader picks a rating (matches 0057). */
+export const DEFAULT_RATING = 1;
+
 export type RatingProps = {
   value: number | null;
   onChange?: (value: number | null) => void;
