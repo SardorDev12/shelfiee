@@ -461,7 +461,7 @@ export default function BookDetailScreen() {
                 </Pressable>
               }
             />
-            {entry.rating ? <Rating value={entry.rating} readOnly size={22} /> : null}
+            <Rating value={entry.rating ?? 3} onChange={(value) => patchProgress({ rating: value ?? 3 })} size={28} required />
             {entry.review ? (
               <Text variant="body" style={{ marginTop: theme.spacing.sm }}>
                 {entry.review}
