@@ -182,7 +182,13 @@ function Sidebar({ state, descriptors, navigation, insets }: TabBarProps) {
         paddingHorizontal: theme.spacing.lg,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      {/* The logo and name lead home, to the Reading tab. */}
+      <Pressable
+        onPress={() => go('index')}
+        accessibilityRole="link"
+        accessibilityLabel={BRAND_NAME}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.7 : 1 })}
+      >
         <Image source={appIconAsset} style={{ width: 44, height: 44, borderRadius: 12 }} />
         <View style={{ flex: 1 }}>
           <Text variant="heading" numberOfLines={1} style={{ fontSize: 21, lineHeight: 26, fontWeight: '800', letterSpacing: -0.3 }}>
@@ -192,7 +198,7 @@ function Sidebar({ state, descriptors, navigation, insets }: TabBarProps) {
             {t('sidebar.tagline')}
           </Text>
         </View>
-      </View>
+      </Pressable>
 
       <Pressable
         onPress={() => openAddBook()}
