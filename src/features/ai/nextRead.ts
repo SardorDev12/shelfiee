@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { fallbackPick } from '@/features/ai/pick';
+import { smartPick, type PickReason } from '@/features/ai/pick';
 import { supabase } from '@/lib/supabase';
 import type { LibraryEntry } from '@/types/database';
 
@@ -8,7 +8,7 @@ export type NextRead =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'empty' }
-  | { status: 'ready'; userId: string; entryId: string; reason: string | null; remaining: number | null; note: 'limit' | 'unavailable' | null };
+  | { status: 'ready'; userId: string; entryId: string; reason: string | null; local: PickReason | null; remaining: number | null; note: 'limit' | 'unavailable' | null };
 
 /**
  * The current suggestion, shared by the AI button (on any tab) and the card on
@@ -61,13 +61,13 @@ export async function askNextRead(userId: string, library: LibraryEntry[], local
 
   if (data?.entryId && library.some((entry) => entry.id === data!.entryId)) {
     shown = [...shown, data.entryId];
-    return set({ status: 'ready', userId, entryId: data.entryId, reason: data.reason ?? null, remaining: data.remaining ?? null, note: null });
+    return set({ status: 'ready', userId, entryId: data.entryId, reason: data.reason ?? null, local: null, remaining: data.remaining ?? null, note: null });
   }
   if (data?.error === 'no_candidates') return set({ status: 'empty' });
 
-  // No AI (limit reached, not set up, offline): still suggest something from their own list.
-  const pick = fallbackPick(library, shown, new Date().getFullYear());
+  // No AI (limit reached, not set up, offline): the app chooses from their own list and says why.
+  const pick = smartPick(library, shown, new Date().getFullYear());
   if (!pick) return set({ status: 'empty' });
-  shown = [...shown, pick.id];
-  set({ status: 'ready', userId, entryId: pick.id, reason: null, remaining: null, note: data?.error === 'limit' ? 'limit' : 'unavailable' });
+  shown = [...shown, pick.entry.id];
+  set({ status: 'ready', userId, entryId: pick.entry.id, reason: null, local: pick.reason, remaining: null, note: data?.error === 'limit' ? 'limit' : 'unavailable' });
 }

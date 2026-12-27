@@ -5,13 +5,48 @@ export function toReadBooks(library: LibraryEntry[]): LibraryEntry[] {
   return library.filter((entry) => entry.reading_status === 'want_to_read').sort((a, b) => b.date_added.localeCompare(a.date_added));
 }
 
+/** Why the app itself chose a book: always something that is true of the reader's own data. */
+export type PickReason =
+  | { kind: 'planned'; year: number }
+  | { kind: 'author'; author: string; rating: number }
+  | { kind: 'oldest' };
+
+export type SmartPick = { entry: LibraryEntry; reason: PickReason };
+
+/** Only stars a reader clearly liked; the default rating (1) says nothing. */
+const LIKED = 4;
+
+const key = (author: string) => author.trim().toLocaleLowerCase();
+
 /**
- * The pick shown when the AI cannot be used: the oldest wish not shown yet
- * (it has waited the longest), preferring books planned for this year.
+ * The pick shown when the AI cannot be used, from books not shown yet: one
+ * planned for this year, else one by an author the reader rated highly, else
+ * the one that has waited longest.
  */
-export function fallbackPick(library: LibraryEntry[], exclude: string[], year: number): LibraryEntry | null {
+export function smartPick(library: LibraryEntry[], exclude: string[], year: number): SmartPick | null {
   const all = toReadBooks(library).reverse();
   const fresh = all.filter((entry) => !exclude.includes(entry.id));
   const pool = fresh.length > 0 ? fresh : all;
-  return pool.find((entry) => entry.planned_year === year) ?? pool[0] ?? null;
+  if (pool.length === 0) return null;
+
+  const planned = pool.find((entry) => entry.planned_year === year);
+  if (planned) return { entry: planned, reason: { kind: 'planned', year } };
+
+  const liked = new Map<string, number>();
+  for (const book of library) {
+    if (book.reading_status !== 'finished' || (book.rating ?? 0) < LIKED) continue;
+    for (const author of book.authors) liked.set(key(author), Math.max(liked.get(key(author)) ?? 0, book.rating!));
+  }
+  let best: SmartPick | null = null;
+  let bestRating = 0;
+  for (const entry of pool) {
+    for (const author of entry.authors) {
+      const rating = liked.get(key(author)) ?? 0;
+      if (rating > bestRating) {
+        best = { entry, reason: { kind: 'author', author, rating } };
+        bestRating = rating;
+      }
+    }
+  }
+  return best ?? { entry: pool[0]!, reason: { kind: 'oldest' } };
 }

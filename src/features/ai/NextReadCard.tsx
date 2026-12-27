@@ -91,6 +91,15 @@ export function NextReadCard({ onOpen }: { onOpen: (entry: LibraryEntry) => void
   const entry = library.find((book) => book.id === next.entryId);
   // Started or removed since it was suggested: nothing to offer any more.
   if (!entry || entry.reading_status !== 'want_to_read') return null;
+  // A pick the app made itself gets its reason here, in the current language.
+  const local = next.local;
+  const reason = !local
+    ? next.reason
+    : local.kind === 'planned'
+      ? t('ai.why.planned', { year: local.year })
+      : local.kind === 'author'
+        ? t('ai.why.author', { author: local.author, rating: local.rating })
+        : t('ai.why.oldest');
   // No more suggestions today: no "another" button, just say so.
   const usedUp = next.note === 'limit' || next.remaining === 0;
 
@@ -99,9 +108,9 @@ export function NextReadCard({ onOpen }: { onOpen: (entry: LibraryEntry) => void
       <Header />
       <Shelf
         below={
-          next.reason ? (
+          reason ? (
             <Text variant="label" style={[styles.reason, { fontWeight: '400' }]}>
-              {next.reason}
+              {reason}
             </Text>
           ) : null
         }
@@ -132,10 +141,16 @@ export function NextReadCard({ onOpen }: { onOpen: (entry: LibraryEntry) => void
         />
         {usedUp ? null : <Button title={t('ai.next.another')} variant="secondary" onPress={() => void askNextRead(user.id, library, locale)} />}
       </View>
-      {usedUp || next.note === 'unavailable' ? (
+      {usedUp ? (
         <Text variant="caption" color="textMuted" style={{ marginTop: theme.spacing.sm }}>
-          {usedUp ? t('ai.next.limit') : t('ai.next.unavailable')}
+          {t('ai.next.limit')}
         </Text>
+      ) : next.note === 'unavailable' ? (
+        <Pressable onPress={() => void askNextRead(user.id, library, locale)} accessibilityRole="button" hitSlop={8} style={styles.retry}>
+          <Text variant="caption" color="primary">
+            {t('ai.next.retry')}
+          </Text>
+        </Pressable>
       ) : null}
     </View>
   );
@@ -150,5 +165,6 @@ const styles = StyleSheet.create({
   facts: { flex: 1, paddingBottom: 12, gap: 2 },
   reason: { paddingHorizontal: 16, paddingVertical: 12 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  retry: { alignSelf: 'center', paddingVertical: 8, marginTop: 4 },
   slot: { width: 96, height: 144, borderWidth: 2, borderStyle: 'dashed', borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
 });
