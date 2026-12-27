@@ -6,7 +6,7 @@
  * Gemini. No name, email, notes, reviews or database ids leave the server: books
  * are numbered 1..n in the prompt. 5 suggestions a day (see 0056_ai_suggestions.sql).
  *
- * Secrets: GEMINI_API_KEY (required), GEMINI_MODEL (optional).
+ * Secrets: GEMINI_API_KEY (required), GEMINI_MODEL and GEMINI_FALLBACK_MODEL (optional).
  */
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
@@ -16,6 +16,9 @@ const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') || 'gemini-flash-latest';
+/** Used when the main model is overloaded (503) or out of free quota (429). */
+const GEMINI_FALLBACK_MODEL = Deno.env.get('GEMINI_FALLBACK_MODEL') || 'gemini-flash-lite-latest';
+const BUSY = [429, 500, 503];
 
 const DAILY_LIMIT = 5;
 const MAX_CANDIDATES = 40;
@@ -46,6 +49,26 @@ type Book = {
 const clean = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 120);
 const line = (book: Book) =>
   `${clean(book.title)} by ${clean((book.authors ?? []).join(', ') || 'unknown')}${book.page_count ? `, ${book.page_count} pages` : ''}`;
+
+/** Main model, main model again after a moment, then the lighter one. */
+async function generate(body: string): Promise<Response> {
+  const attempts = [GEMINI_MODEL, GEMINI_MODEL, GEMINI_FALLBACK_MODEL];
+  let failure = '';
+  for (const [index, model] of attempts.entries()) {
+    if (index === 1) await new Promise((resolve) => setTimeout(resolve, 1500));
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+      signal: AbortSignal.timeout(12_000),
+      body,
+    });
+    if (response.ok) return response;
+    failure = `Gemini ${response.status} (${model}): ${(await response.text()).slice(0, 300)}`;
+    console.warn(failure);
+    if (!BUSY.includes(response.status)) break;
+  }
+  throw new Error(failure);
+}
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -104,11 +127,8 @@ Deno.serve(async (request) => {
   ].join('\n');
 
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-      signal: AbortSignal.timeout(20_000),
-      body: JSON.stringify({
+    const response = await generate(
+      JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           responseMimeType: 'application/json',
@@ -122,9 +142,8 @@ Deno.serve(async (request) => {
             required: ['pick', 'reason'],
           },
         },
-      }),
-    });
-    if (!response.ok) throw new Error(`Gemini ${response.status}: ${(await response.text()).slice(0, 300)}`);
+      })
+    );
 
     const result = await response.json();
     const text = result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? '').join('') ?? '';
