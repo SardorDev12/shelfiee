@@ -41,6 +41,7 @@ export const queryKeys = {
     search: (userId: string, query: string) => ['partners', 'search', userId, query] as const,
     requests: (userId: string) => ['partners', 'requests', userId] as const,
     readersNow: ['partners', 'readersNow'] as const,
+    readingStarts: ['partners', 'readingStarts'] as const,
     invites: (userId: string) => ['partners', 'invites', userId] as const,
     members: (sessionId: string) => ['partners', 'members', sessionId] as const,
   },

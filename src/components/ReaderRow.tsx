@@ -5,6 +5,7 @@ import Ionicons from '@/components/Ionicons';
 import { Avatar, Text } from '@/components/ui';
 import { formatHours } from '@/lib/format';
 import { readerIsReading, type Reader } from '@/lib/queries/partners';
+import { readerTimerLabel } from '@/lib/readerTimer';
 import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/theme';
 
@@ -28,6 +29,7 @@ export function ReaderRow({
   subtitle,
   rank,
   highlight = false,
+  startedAt,
 }: {
   reader: Reader;
   now: number;
@@ -39,6 +41,8 @@ export function ReaderRow({
   rank?: number;
   /** The signed-in person's own row. */
   highlight?: boolean;
+  /** When this reader's timer started (epoch ms), if known: a timer with no goal then shows time read. */
+  startedAt?: number;
 }) {
   const theme = useTheme();
   const { t } = useI18n();
@@ -108,7 +112,7 @@ export function ReaderRow({
         {reading ? (
           <View style={{ alignSelf: 'flex-start', backgroundColor: theme.colors.primarySoft, borderRadius: theme.radius.pill, paddingHorizontal: 8, paddingVertical: 1, marginTop: 3 }}>
             <Text variant="micro" style={{ color: theme.colors.primaryOnSoft, fontWeight: '700' }}>
-              {t('readers.readingTag', { time: clock(Math.round((Date.parse(reader.reading_until!) - now) / 1000)) })}
+              {t('readers.readingTag', { time: clock(readerTimerLabel(reader.reading_until!, startedAt, now).seconds) })}
             </Text>
           </View>
         ) : null}

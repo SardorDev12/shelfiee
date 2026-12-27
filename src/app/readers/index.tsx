@@ -19,6 +19,7 @@ import {
   GLOBAL_PAGE_SIZE,
   type RankingPeriod,
   useReadersNow,
+  useReadingStarts,
   useRemoveFriend,
   useRespondFriendRequest,
   useSearchReaders,
@@ -51,6 +52,7 @@ export default function ReadersScreen() {
   const global = useGlobalReaders(globalLimit, period);
   const requests = useFriendRequests();
   const readersNow = useReadersNow();
+  const starts = useReadingStarts();
   const search = useSearchReaders(query);
   const sendRequest = useSendFriendRequest();
   const respondRequest = useRespondFriendRequest();
@@ -248,7 +250,7 @@ export default function ReadersScreen() {
                     <View key={key}>
                       {section(title, list.length)}
                       {list.map((reader) => (
-                        <ReaderRow key={reader.user_id} reader={reader} now={now} action={friendAction(reader)} onPress={() => void confirmRemove(reader)} />
+                        <ReaderRow key={reader.user_id} startedAt={starts?.[reader.user_id]} reader={reader} now={now} action={friendAction(reader)} onPress={() => void confirmRemove(reader)} />
                       ))}
                     </View>
                   )
@@ -322,7 +324,7 @@ export default function ReadersScreen() {
                   </Text>
                 ) : (
                   (search.data ?? []).map((reader) => (
-                    <ReaderRow key={reader.user_id} reader={reader} now={now} action={iconAction(reader)} />
+                    <ReaderRow key={reader.user_id} startedAt={starts?.[reader.user_id]} reader={reader} now={now} action={iconAction(reader)} />
                   ))
                 )
               ) : global.isPending ? (
@@ -335,14 +337,14 @@ export default function ReadersScreen() {
                 <View>
                   {section(t('readers.top'))}
                   {rankedRows.map((reader) => (
-                    <ReaderRow key={reader.user_id} reader={reader} now={now} rank={reader.pos} highlight={reader.is_self} action={iconAction(reader)} />
+                    <ReaderRow key={reader.user_id} startedAt={starts?.[reader.user_id]} reader={reader} now={now} rank={reader.pos} highlight={reader.is_self} action={iconAction(reader)} />
                   ))}
                   {outOfPage ? (
                     <View>
                       <Text variant="body" color="textSubtle" style={{ textAlign: 'center', letterSpacing: 4, marginVertical: 2 }}>
                         · · ·
                       </Text>
-                      <ReaderRow reader={outOfPage} now={now} rank={outOfPage.pos} highlight />
+                      <ReaderRow reader={outOfPage} startedAt={starts?.[outOfPage.user_id]} now={now} rank={outOfPage.pos} highlight />
                     </View>
                   ) : null}
                   {rankedRows.length >= globalLimit ? (
@@ -364,7 +366,7 @@ export default function ReadersScreen() {
                       <View key={key}>
                         {section(title)}
                         {list.map((reader) => (
-                          <ReaderRow key={reader.user_id} reader={reader} now={now} action={iconAction(reader)} />
+                          <ReaderRow key={reader.user_id} startedAt={starts?.[reader.user_id]} reader={reader} now={now} action={iconAction(reader)} />
                         ))}
                       </View>
                     )

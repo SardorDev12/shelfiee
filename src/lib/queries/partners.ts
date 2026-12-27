@@ -155,6 +155,24 @@ export function useReadersNow() {
   });
 }
 
+/** When each visible reader's running timer started (user id to epoch ms); empty if the server has no 0055 yet. */
+export function useReadingStarts() {
+  const { user } = useAuth();
+  const query = useQuery({
+    queryKey: queryKeys.partners.readingStarts,
+    enabled: Boolean(user),
+    refetchInterval: LIST_REFRESH_MS,
+    queryFn: async (): Promise<Record<string, number>> => {
+      const { data, error } = await supabase.rpc('partner_reading_starts');
+      if (error) return {};
+      const out: Record<string, number> = {};
+      for (const row of (data ?? []) as { user_id: string; started_at: string }[]) out[row.user_id] = Date.parse(row.started_at);
+      return out;
+    },
+  });
+  return query.data;
+}
+
 export function useFriends() {
   const { user } = useAuth();
   return useQuery({
