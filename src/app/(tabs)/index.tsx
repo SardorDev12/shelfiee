@@ -1,7 +1,7 @@
 import Ionicons from '@/components/Ionicons';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, View, Platform, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BookCover } from '@/components/BookCover';
@@ -719,6 +719,13 @@ function ReadButton({ entry }: { entry: LibraryEntry }) {
  * A soft tinted card that is one big button (daily goal, yearly goal): a raised edge and a plain arrow (or a plus
  * when there is nothing to show yet) on the right. Pressing only dims it: the card never changes size.
  */
+/** A very faint wash of the card's colour, fading out from the left. Takes a `#RRGGBB` colour. */
+function softLight(color: string) {
+  const image = `linear-gradient(105deg, ${color}14 0%, ${color}05 60%, ${color}00 100%)`;
+  // React Native still calls its own gradient style experimental; the web takes the CSS name.
+  return (Platform.OS === 'web' ? { backgroundImage: image } : { experimental_backgroundImage: image }) as ViewStyle;
+}
+
 function SoftCard({
   tone,
   onPress,
@@ -733,29 +740,25 @@ function SoftCard({
   children: React.ReactNode;
 }) {
   const theme = useTheme();
-  const background = tone === 'primary' ? theme.colors.primarySoft : theme.colors.accentSoft;
-  const ink = tone === 'primary' ? theme.colors.primaryOnSoft : theme.colors.accentOnSoft;
   const accent = tone === 'primary' ? theme.colors.primary : theme.colors.accent;
-  const edge = `${ink}40`;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [
+        softLight(accent),
         {
-          backgroundColor: background,
           borderRadius: theme.radius.xl,
           borderWidth: 1,
-          borderBottomWidth: 3,
-          borderColor: edge,
+          // The accent at 18%: with the faint wash behind it, the card reads as lightly lit.
+          borderColor: `${accent}2E`,
           paddingVertical: theme.spacing.lg,
           paddingLeft: theme.spacing.lg + 2,
           paddingRight: theme.spacing.md,
           flexDirection: 'row',
           alignItems: 'center',
           gap: theme.spacing.md,
-          ...theme.shadow.card,
         },
         pressed && { opacity: 0.85 },
       ]}
@@ -780,7 +783,7 @@ function DailyGoalCard() {
 
   // Until it is clear whether a goal exists, an empty card of the same size holds the place: no flash of "set a goal".
   if (!settled) {
-    return <View style={{ height: 94, borderRadius: theme.radius.xl, backgroundColor: theme.colors.primarySoft, opacity: 0.55 }} />;
+    return <View style={[softLight(theme.colors.primary), { height: 94, borderRadius: theme.radius.xl, borderWidth: 1, borderColor: `${theme.colors.primary}2E` }]} />;
   }
 
   return (
@@ -820,7 +823,6 @@ function YearGoalCard({ done }: { done: number }) {
   const goal = useYearlyGoal(year);
   const [editing, setEditing] = useState(false);
   const ink = theme.colors.accentOnSoft;
-  const dark = theme.scheme === 'dark';
   const spines = [
     { height: 30, color: '#D64550' },
     { height: 40, color: theme.colors.info },
@@ -848,7 +850,7 @@ function YearGoalCard({ done }: { done: number }) {
               <Text variant="body" style={{ color: ink, opacity: 0.9 }}>
                 {t('reading.yearGoal.progress', { done, goal })}
               </Text>
-              <View style={{ height: 12, borderRadius: 6, backgroundColor: dark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.7)', overflow: 'hidden', marginTop: 4 }}>
+              <View style={{ height: 12, borderRadius: 6, backgroundColor: 'rgba(128,128,128,0.25)', overflow: 'hidden', marginTop: 4 }}>
                 <View style={{ height: '100%', width: `${Math.min(100, (done / goal) * 100)}%`, borderRadius: 6, backgroundColor: theme.colors.accent }} />
               </View>
             </>
