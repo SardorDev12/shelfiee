@@ -1,6 +1,6 @@
 import Ionicons from '@/components/Ionicons';
-import { useRef, type ReactNode, type RefObject } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ScrollRefContext } from '@/lib/scrollRefContext';
 import { useKeyboardHeight, useKeyboardOpen } from '@/lib/useKeyboardHeight';
@@ -42,14 +42,31 @@ export function Sheet({ visible, onClose, title, children, maxHeightRatio = 0.85
   const ownScrollRef = useRef<ScrollView>(null);
   const resolvedScrollRef = scrollRef ?? ownScrollRef;
 
+  // Web: tapping a field moves the dialog down to the keyboard in the middle of the tap, so the rest of the
+  // tap lands on the backdrop. Only a tap that *started* outside the panel may close the dialog.
+  const panelRef = useRef<View>(null);
+  const startedInPanel = useRef(false);
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onDown = (event: Event) => {
+      const panel = panelRef.current as unknown as Node | null;
+      startedInPanel.current = Boolean(panel && panel.contains(event.target as Node));
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [visible]);
+
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <Pressable
         style={[styles.backdrop, { backgroundColor: theme.colors.overlay, paddingBottom: (keyboardOpen ? 8 : 16) + keyboardHeight }, keyboardOpen && { justifyContent: 'flex-end' }]}
-        onPress={onClose}
+        onPress={() => {
+          if (!startedInPanel.current) onClose();
+        }}
         accessibilityLabel="Close"
       >
         <Pressable
+          ref={panelRef}
           // Swallows the press so tapping inside the panel does not dismiss it.
           onPress={(e) => e.stopPropagation()}
           style={{
