@@ -6,6 +6,7 @@
  * index.html or a string, run `node scripts/build-landing.mjs` and commit.
  * With --check it only reports whether the committed pages are current.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +19,13 @@ const script = readFileSync(join(root, 'assets/main.js'), 'utf8');
 const start = script.indexOf('var STRINGS = ') + 'var STRINGS = '.length;
 const STRINGS = new Function(`return (${script.slice(start, script.indexOf('\n};', start) + 2)})`)();
 
-const template = readFileSync(join(root, 'index.html'), 'utf8');
+// Assets are cached for an hour and their names never change, so a new page could
+// run an old script. The content's hash in the address makes a change load at once.
+const stamp = (html, name) => {
+  const hash = createHash('sha256').update(readFileSync(join(root, 'assets', name))).digest('hex').slice(0, 8);
+  return html.replace(new RegExp(`/assets/${name.replace('.', '\\.')}(\\?v=\\w+)?"`, 'g'), `/assets/${name}?v=${hash}"`);
+};
+const template = stamp(stamp(readFileSync(join(root, 'index.html'), 'utf8'), 'main.js'), 'styles.css');
 const escapeText = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const escapeAttr = (value) => escapeText(value).replace(/"/g, '&quot;');
 
@@ -68,7 +75,7 @@ ${Object.values(LOCALES)
 </urlset>
 `;
 
-const files = { 'ru/index.html': page('ru'), 'en/index.html': page('en'), 'sitemap.xml': sitemap };
+const files = { 'index.html': template, 'ru/index.html': page('ru'), 'en/index.html': page('en'), 'sitemap.xml': sitemap };
 const check = process.argv.includes('--check');
 let stale = 0;
 for (const [name, content] of Object.entries(files)) {

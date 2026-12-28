@@ -6,7 +6,8 @@ as `admin/README.md`: a separate deploy means a change or an outage on one
 side never touches the others.
 
 - **Three addresses, one source.** `public/index.html` (Uzbek) and the strings
-  in `main.js` are the source. `public/ru/`, `public/en/` and `sitemap.xml` are
+  in `main.js` are the source. Also run it after changing `main.js` or
+  `styles.css`: it puts their new version in the pages so browsers reload them. `public/ru/`, `public/en/` and `sitemap.xml` are
   generated: run `node scripts/build-landing.mjs` after changing either, and
   commit the result.
 - **No build step on deploy.** Plain HTML/CSS/JS — `public/index.html`,
