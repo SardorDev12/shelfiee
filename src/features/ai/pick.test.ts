@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { LibraryEntry } from '@/types/database';
-import { smartPick, toReadBooks } from './pick';
+import { smartPick, stillShown, toReadBooks } from './pick';
 
 const book = (id: string, date_added: string, extra: Partial<LibraryEntry> = {}) =>
   ({ id, date_added, reading_status: 'want_to_read', authors: [], rating: null, ...extra }) as LibraryEntry;
@@ -25,5 +25,15 @@ describe('smartPick', () => {
   });
   it('is null with nothing to read', () => {
     expect(smartPick([], [], 2026)).toBeNull();
+  });
+});
+
+describe('stillShown', () => {
+  it('drops books that left the to-read list', () => {
+    expect(stillShown(['a', 'gone'], ['a', 'b'])).toEqual(['a']);
+  });
+  it('starts a new round without repeating the last one', () => {
+    expect(stillShown(['b', 'a'], ['a', 'b'])).toEqual(['a']);
+    expect(stillShown(['a'], ['a'])).toEqual([]);
   });
 });

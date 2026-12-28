@@ -5,6 +5,18 @@ export function toReadBooks(library: LibraryEntry[]): LibraryEntry[] {
   return library.filter((entry) => entry.reading_status === 'want_to_read').sort((a, b) => b.date_added.localeCompare(a.date_added));
 }
 
+/**
+ * The books not to suggest again now, out of those suggested before: only ones
+ * still on the to-read list. Once every one has been suggested a new round
+ * starts, leaving out just the last so it does not come straight back.
+ */
+export function stillShown(shown: string[], toRead: string[]): string[] {
+  const waiting = new Set(toRead);
+  const kept = shown.filter((id) => waiting.has(id));
+  if (toRead.length > 0 && toRead.every((id) => kept.includes(id))) return toRead.length > 1 ? kept.slice(-1) : [];
+  return kept.slice(-100);
+}
+
 /** Why the app itself chose a book: always something that is true of the reader's own data. */
 export type PickReason =
   | { kind: 'planned'; year: number }
