@@ -26,6 +26,8 @@ export type TextFieldProps = TextInputProps & {
   /** Rendered inside the field on the trailing edge — a unit, a clear button. */
   trailing?: React.ReactNode;
   containerStyle?: StyleProp<ViewStyle>;
+  /** The underlying input, for focusing it from code. */
+  inputRef?: React.Ref<TextInput>;
 };
 
 export function TextField({
@@ -35,6 +37,7 @@ export function TextField({
   error,
   trailing,
   containerStyle,
+  inputRef,
   style,
   multiline,
   onFocus,
@@ -99,6 +102,7 @@ export function TextField({
       >
         <TextInput
           {...rest}
+          ref={inputRef}
           secureTextEntry={secureTextEntry && !revealed}
           multiline={multiline}
           onFocus={(e) => {

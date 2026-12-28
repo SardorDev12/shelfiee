@@ -28,6 +28,7 @@ import { goalRemainingSeconds, overtimeSeconds, useNow, useReadingSession } from
 import { formatAuthors, formatDateNumeric } from '@/lib/format';
 import { hasFormatMark, hoursAndMinutes, isAudio, listenedMinutes } from '@/lib/bookFormat';
 import { StartOtherBookSheet } from '@/components/StartOtherBookSheet';
+import { primeKeyboard } from '@/lib/primeKeyboard';
 import { useI18n } from '@/lib/i18n';
 import { useLibrary } from '@/lib/queries/library';
 import { computeReadingStats } from '@/lib/readingStats';
@@ -650,7 +651,10 @@ function ReadingCarousel({ entries, onUpdate }: { entries: LibraryEntry[]; onUpd
 
       <View style={{ flexDirection: 'row', gap: theme.spacing.sm + 2, marginTop: theme.spacing.lg }}>
         <ReadButton entry={entry} />
-        <PillAction icon="create-outline" label={t('reading.actionUpdate')} accessibilityLabel={t('reading.updateProgress')} onPress={() => onUpdate(entry)} />
+        <PillAction icon="create-outline" label={t('reading.actionUpdate')} accessibilityLabel={t('reading.updateProgress')} onPress={() => {
+          primeKeyboard();
+          onUpdate(entry);
+        }} />
       </View>
     </View>
   );

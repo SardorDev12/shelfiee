@@ -37,6 +37,7 @@ import { goToTab } from '@/features/tabs/activeTab';
 import { hasContactMethod } from '@/lib/contactMethod';
 import { describeError } from '@/lib/errors';
 import { formatAuthors, formatDate, formatPrice, parseAuthors, readingPercent } from '@/lib/format';
+import { primeKeyboard } from '@/lib/primeKeyboard';
 import { useI18n } from '@/lib/i18n';
 import { pickAndUploadBookCover, uploadDroppedBookCover } from '@/lib/images';
 import { useImageDropZone } from '@/lib/useImageDropZone';
@@ -433,7 +434,10 @@ export default function BookDetailScreen() {
             )}
             <View style={{ flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.md }}>
               <View style={{ flex: 1 }}>
-                <Button title={t('reading.actionUpdate')} variant="tint" size="sm" block onPress={() => setProgressOpen(true)} />
+                <Button title={t('reading.actionUpdate')} variant="tint" size="sm" block onPress={() => {
+                  primeKeyboard();
+                  setProgressOpen(true);
+                }} />
               </View>
               <View style={{ flex: 1 }}>
                 <Button

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, View, type TextInput } from 'react-native';
 
 import { Button, Sheet, Text, TextField } from '@/components/ui';
 import { confirmDialog } from '@/features/dialog/dialog';
@@ -9,6 +9,20 @@ import { useI18n } from '@/lib/i18n';
 import { useUpdateReadingProgress, useUpdateUserBook } from '@/lib/queries/library';
 import { useTheme } from '@/theme';
 import type { LibraryEntry } from '@/types/database';
+
+/** Focuses the field to type in as soon as the sheet opens, so the keyboard comes up with it. */
+function useOpenKeyboard() {
+  const ref = useRef<TextInput>(null);
+  useEffect(() => {
+    // Web focuses at once (autoFocus); the native dialog must finish appearing first.
+    if (Platform.OS === 'web') return;
+    const timer = setTimeout(() => ref.current?.focus(), 300);
+    return () => clearTimeout(timer);
+  }, []);
+  return ref;
+}
+
+const AUTO_FOCUS = Platform.OS === 'web';
 
 /** The "update my page" sheet, shared by the Reading tab and the book page. */
 export function ProgressSheet({ visible, onClose, entry }: { visible: boolean; onClose: () => void; entry: LibraryEntry | null }) {
@@ -110,6 +124,7 @@ function ProgressSheetForm({
   t: ReturnType<typeof useI18n>['t'];
 }) {
   const knownTotal = entry.page_count;
+  const focusRef = useOpenKeyboard();
   const [totalPagesInput, setTotalPagesInput] = useState('');
   const savedPage = entry.current_page ?? 0;
   // The page being typed in — empty means "leave the saved page as it is".
@@ -133,6 +148,8 @@ function ProgressSheetForm({
       {!knownTotal ? (
         <TextField
           label={t('book.pages')}
+          inputRef={focusRef}
+          autoFocus={AUTO_FOCUS}
           value={totalPagesInput}
           onChangeText={setTotalPagesInput}
           keyboardType="number-pad"
@@ -153,6 +170,8 @@ function ProgressSheetForm({
 
       <TextField
         label={t('book.nowOnPage')}
+        inputRef={knownTotal ? focusRef : undefined}
+        autoFocus={AUTO_FOCUS && Boolean(knownTotal)}
         hint={enteredTotal > 0 ? t('book.currentPageHint', { total: enteredTotal }) : undefined}
         value={page}
         onChangeText={setPage}
@@ -190,6 +209,7 @@ function AudioProgressForm({
   t: ReturnType<typeof useI18n>['t'];
 }) {
   const duration = entry.duration_minutes ?? null;
+  const focusRef = useOpenKeyboard();
   const start = hoursAndMinutes(listenedMinutes(entry) ?? 0);
   const [hours, setHours] = useState(String(start.hours));
   const [minutes, setMinutes] = useState(String(start.minutes));
@@ -206,7 +226,7 @@ function AudioProgressForm({
             {t('audio.listened')}
           </Text>
           <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-            <TextField containerStyle={{ flex: 1 }} label={t('other.hours')} value={hours} onChangeText={(v) => setHours(v.replace(/[^0-9]/g, '').slice(0, 3))} keyboardType="number-pad" inputMode="numeric" selectTextOnFocus />
+            <TextField containerStyle={{ flex: 1 }} label={t('other.hours')} inputRef={focusRef} autoFocus={AUTO_FOCUS} value={hours} onChangeText={(v) => setHours(v.replace(/[^0-9]/g, '').slice(0, 3))} keyboardType="number-pad" inputMode="numeric" selectTextOnFocus />
             <TextField containerStyle={{ flex: 1 }} label={t('other.minutes')} value={minutes} onChangeText={(v) => setMinutes(v.replace(/[^0-9]/g, '').slice(0, 2))} keyboardType="number-pad" inputMode="numeric" selectTextOnFocus />
           </View>
           <Text variant="caption" color="textMuted">
@@ -214,7 +234,7 @@ function AudioProgressForm({
           </Text>
         </>
       ) : (
-        <TextField label={t('audio.percent')} value={percentText} onChangeText={(v) => setPercentText(v.replace(/[^0-9]/g, '').slice(0, 3))} keyboardType="number-pad" inputMode="numeric" />
+        <TextField label={t('audio.percent')} inputRef={focusRef} autoFocus={AUTO_FOCUS} value={percentText} onChangeText={(v) => setPercentText(v.replace(/[^0-9]/g, '').slice(0, 3))} keyboardType="number-pad" inputMode="numeric" />
       )}
       <View style={{ gap: theme.spacing.sm }}>
         <Button title={t('common.save')} fullWidth loading={saving} onPress={() => void onSave(percent)} />
