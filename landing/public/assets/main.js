@@ -6,8 +6,8 @@ document.getElementById('year-now').textContent = new Date().getFullYear();
 // than pulling in a framework for three languages' worth of static copy.
 var STRINGS = {
   uz: {
-    "meta.title": "Shelfiee — kutubxonangiz choʻntagingizda",
-    "meta.description": "Har bir kitobni kuzating, har kuni biroz oʻqing, doʻstlar bilan almashing va yilingizni 60 soniyalik videoga aylantiring. Veb, iPhone va Android uchun bepul.",
+    "meta.title": "Shelfiee — kitob oʻqish kundaligi va shaxsiy kutubxona",
+    "meta.description": "Kitob oʻqish ilovasi: oʻqiganlaringizni yozing, kunlik maqsad qoʻying, doʻstlar bilan kitob almashing. Veb, iPhone va Android uchun bepul.",
     "controls.langAriaLabel": "Til",
     "nav.features": "Imkoniyatlar",
     "nav.year": "Yil videosi",
