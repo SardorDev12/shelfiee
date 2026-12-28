@@ -5,7 +5,11 @@ kept apart from both the consumer app and the admin panel — same reasoning
 as `admin/README.md`: a separate deploy means a change or an outage on one
 side never touches the others.
 
-- **No build step.** Plain HTML/CSS/JS — `public/index.html`,
+- **Three addresses, one source.** `public/index.html` (Uzbek) and the strings
+  in `main.js` are the source. `public/ru/`, `public/en/` and `sitemap.xml` are
+  generated: run `node scripts/build-landing.mjs` after changing either, and
+  commit the result.
+- **No build step on deploy.** Plain HTML/CSS/JS — `public/index.html`,
   `public/assets/styles.css`, `public/assets/main.js` (footer year, the
   language switcher, the translations, and the small decorative pictures
   that are drawn by script). No framework, no

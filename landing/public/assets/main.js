@@ -85,8 +85,8 @@ var STRINGS = {
     "footer.location": "Toshkent, Oʻzbekiston"
   },
   ru: {
-    "meta.title": "Shelfiee — ваша библиотека в кармане",
-    "meta.description": "Следите за каждой книгой, читайте понемногу каждый день, обменивайтесь с друзьями и превращайте свой год в видео на 60 секунд. Бесплатно в вебе, на iPhone и Android.",
+    "meta.title": "Shelfiee — дневник чтения и личная библиотека",
+    "meta.description": "Приложение для учёта прочитанных книг: дневник чтения, цель на день и обмен книгами с друзьями. Бесплатно в вебе, на iPhone и Android.",
     "controls.langAriaLabel": "Язык",
     "nav.features": "Возможности",
     "nav.year": "Видео года",
@@ -164,8 +164,8 @@ var STRINGS = {
     "footer.location": "Ташкент, Узбекистан"
   },
   en: {
-    "meta.title": "Shelfiee — your library in your pocket",
-    "meta.description": "Track every book, read a little every day, swap with friends and turn your year into a 60-second video. Free on web, iPhone and Android.",
+    "meta.title": "Shelfiee — reading tracker and personal library",
+    "meta.description": "A reading tracker: log your books, set a daily reading goal and swap books with friends. Free on web, iPhone and Android.",
     "controls.langAriaLabel": "Language",
     "nav.features": "Features",
     "nav.year": "Year video",
@@ -321,18 +321,29 @@ function applyLanguage(lang) {
   });
   setActiveLangButtons(lang);
   renderTicker(dict);
-  try { localStorage.setItem('kj-lang', lang); } catch (e) {}
 }
 
-// Uzbek is the default regardless of browser language — no navigator.language
-// sniffing. A visitor's explicit choice via the UZ/RU/EN buttons is what
-// changes it from then on.
-function detectInitialLang() {
+// Each language has its own address (/, /ru/, /en/), which is what search engines
+// index; the menu moves between them. Uzbek stays the default whatever the browser
+// speaks. Someone who chose Russian or English before is sent there from "/".
+var PATHS = { uz: '/', ru: '/ru/', en: '/en/' };
+
+function storedLang() {
   try {
     var stored = localStorage.getItem('kj-lang');
-    if (stored && STRINGS[stored]) return stored;
-  } catch (e) {}
-  return 'uz';
+    return stored && PATHS[stored] ? stored : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function chooseLang(lang) {
+  try { localStorage.setItem('kj-lang', lang); } catch (e) {}
+  if (lang !== document.documentElement.lang) location.assign(PATHS[lang] + location.search + location.hash);
+}
+
+if (location.pathname === '/' && storedLang() && storedLang() !== 'uz') {
+  location.replace(PATHS[storedLang()] + location.search + location.hash);
 }
 
 // Custom language menu (the browser's own <select> list looks different on
@@ -369,7 +380,7 @@ document.querySelectorAll('.lang-menu').forEach(function (menu) {
   });
   options.forEach(function (opt, i) {
     opt.addEventListener('click', function () {
-      applyLanguage(opt.getAttribute('data-lang'));
+      chooseLang(opt.getAttribute('data-lang'));
       close(true);
     });
     opt.addEventListener('keydown', function (e) {
@@ -384,4 +395,4 @@ document.addEventListener('click', function (e) {
   if (!e.target.closest('.lang-menu')) closeLangMenus(null);
 });
 
-applyLanguage(detectInitialLang());
+applyLanguage(STRINGS[document.documentElement.lang] ? document.documentElement.lang : 'uz');
