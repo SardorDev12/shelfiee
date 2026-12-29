@@ -20,9 +20,8 @@ import { ProgressRing } from '@/components/ProgressRing';
 import { Button, ScreenSkeleton, Sheet, Text, TextField } from '@/components/ui';
 import { goToTab } from '@/features/tabs/activeTab';
 import { scrollTopReporter } from '@/features/refresh/appRefresh';
-import { useMinutesLog } from '@/features/reading/readingMinutes';
+import { useTodayPages } from '@/features/reading/useTodayPages';
 import { useDailyGoal, useHasChosenGoal, useGoalSettled, setDailyGoal } from '@/features/reading/readingGoal';
-import { minutesToday } from '@/features/reading/readingMinutesCalc';
 import { useStreak } from '@/features/reading/useStreak';
 import { goalRemainingSeconds, overtimeSeconds, useNow, useReadingSession } from '@/features/reading/readingTimer';
 import { formatAuthors, formatDateNumeric } from '@/lib/format';
@@ -194,9 +193,9 @@ const styles = StyleSheet.create({
   iconButton: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });
 
-const GOAL_PRESETS = [15, 30, 45];
+const GOAL_PRESETS = [10, 20, 30];
 
-/** Pick a daily goal from a few presets or type any number of minutes. */
+/** Pick a daily goal from a few presets or type any number of pages. */
 function GoalSheet({ visible, onClose, goal }: { visible: boolean; onClose: () => void; goal: number }) {
   const theme = useTheme();
   const { t } = useI18n();
@@ -221,12 +220,12 @@ function GoalSheet({ visible, onClose, goal }: { visible: boolean; onClose: () =
         {t('reading.goal.hint')}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm, marginTop: theme.spacing.md }}>
-        {GOAL_PRESETS.map((minutes) => {
-          const selected = Number(text) === minutes;
+        {GOAL_PRESETS.map((pages) => {
+          const selected = Number(text) === pages;
           return (
             <Pressable
-              key={minutes}
-              onPress={() => setText(String(minutes))}
+              key={pages}
+              onPress={() => setText(String(pages))}
               accessibilityRole="button"
               style={({ pressed }) => [
                 {
@@ -239,7 +238,7 @@ function GoalSheet({ visible, onClose, goal }: { visible: boolean; onClose: () =
               ]}
             >
               <Text variant="label" style={{ color: selected ? theme.colors.textInverted : theme.colors.primaryOnSoft, fontWeight: '700' }}>
-                {minutes}
+                {pages}
               </Text>
             </Pressable>
           );
@@ -769,15 +768,14 @@ function SoftCard({
   );
 }
 
-/** Today's minutes against the daily goal as a ring; one tap changes the goal. Asks for a goal until one was chosen. */
+/** Today's pages against the daily goal as a ring; one tap changes the goal. Asks for a goal until one was chosen. */
 function DailyGoalCard() {
   const theme = useTheme();
   const { t } = useI18n();
-  const log = useMinutesLog();
   const goal = useDailyGoal();
   const chosen = useHasChosenGoal();
   const settled = useGoalSettled();
-  const done = minutesToday(log);
+  const done = useTodayPages();
   const [editing, setEditing] = useState(false);
   const ink = theme.colors.primaryOnSoft;
 

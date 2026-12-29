@@ -42,7 +42,7 @@ type Stored = {
   /** Minutes read before syncing existed were uploaded. */
   legacyDone: boolean;
   /** A goal change waiting to be sent. */
-  goalPending: number | null;
+  pagesPending: number | null;
 };
 
 const POLL_MS = 60_000;
@@ -57,7 +57,7 @@ export function ReadingSync() {
     if (!user) return;
     const userId = user.id;
     let stopped = false;
-    let state: Stored = { pending: {}, legacyDone: false, goalPending: null };
+    let state: Stored = { pending: {}, legacyDone: false, pagesPending: null };
     let ready = false;
     let running = false;
     let again = false;
@@ -100,8 +100,8 @@ export function ReadingSync() {
       }
     };
 
-    const onGoal = (minutes: number) => {
-      state.goalPending = minutes;
+    const onGoal = (pages: number) => {
+      state.pagesPending = pages;
       void save();
       kick();
     };
@@ -119,11 +119,11 @@ export function ReadingSync() {
           allSent = false;
         }
       }
-      if (state.goalPending !== null) {
+      if (state.pagesPending !== null) {
         const { error } = await supabase
           .from('reading_prefs')
-          .upsert({ user_id: userId, daily_goal: state.goalPending, updated_at: new Date().toISOString() } as never, { onConflict: 'user_id' });
-        if (!error) state.goalPending = null;
+          .upsert({ user_id: userId, daily_pages: state.pagesPending, updated_at: new Date().toISOString() } as never, { onConflict: 'user_id' });
+        if (!error) state.pagesPending = null;
         else allSent = false;
       }
       await save();
@@ -187,19 +187,20 @@ export function ReadingSync() {
     async function pullGoal(): Promise<void> {
       // A goal this device already has is used as it is, never re-read: changing the goal here updates the
       // database and this copy together. The database is asked only when this device has no copy.
-      if (state.goalPending !== null || hasChosenGoal()) {
+      if (state.pagesPending !== null || hasChosenGoal()) {
         markRemoteChecked();
         return;
       }
-      const { data, error } = await supabase.from('reading_prefs').select('daily_goal').eq('user_id', userId).maybeSingle();
+      const { data, error } = await supabase.from('reading_prefs').select('daily_pages').eq('user_id', userId).maybeSingle();
       if (error) {
         markRemoteChecked();
         return;
       }
-      const row = data as { daily_goal: number } | null;
-      if (row) {
+      const row = data as { daily_pages: number | null } | null;
+      // A row from before the goal was counted in pages has none yet.
+      if (row?.daily_pages != null) {
         markGoalChosen();
-        if (clampGoal(row.daily_goal) !== getDailyGoal()) applyRemoteGoal(row.daily_goal);
+        if (clampGoal(row.daily_pages) !== getDailyGoal()) applyRemoteGoal(row.daily_pages);
       }
       markRemoteChecked();
     }
@@ -253,7 +254,7 @@ export function ReadingSync() {
         if (raw) {
           try {
             const parsed = JSON.parse(raw) as Partial<Stored>;
-            state = { pending: parsed.pending ?? {}, legacyDone: Boolean(parsed.legacyDone), goalPending: parsed.goalPending ?? null };
+            state = { pending: parsed.pending ?? {}, legacyDone: Boolean(parsed.legacyDone), pagesPending: parsed.pagesPending ?? null };
           } catch {
             // Damaged: start clean.
           }

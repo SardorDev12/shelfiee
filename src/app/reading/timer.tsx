@@ -11,6 +11,7 @@ import { CoLobby } from '@/features/partners/CoLobby';
 import { ProgressRing } from '@/components/ProgressRing';
 import { Button, Text, TextField } from '@/components/ui';
 import { confirmDialog } from '@/features/dialog/dialog';
+import { useTodayPages } from '@/features/reading/useTodayPages';
 import { useDailyGoal } from '@/features/reading/readingGoal';
 import { recordReadingMinutes, useMinutesLog } from '@/features/reading/readingMinutes';
 import { minutesToday } from '@/features/reading/readingMinutesCalc';
@@ -377,6 +378,7 @@ function DoneView({ entry, minutes }: { entry: import('@/types/database').Librar
   const { colors: C } = useTheme();
   const insets = useSafeAreaInsets();
   const log = useMinutesLog();
+  const todayPages = useTodayPages();
   const updateProgress = useUpdateReadingProgress();
 
   const total = entry?.page_count ?? null;
@@ -441,8 +443,10 @@ function DoneView({ entry, minutes }: { entry: import('@/types/database').Librar
   const { current: streak } = useStreak();
   const goal = useDailyGoal();
   const today = minutesToday(log);
+  // Today's pages, counting the ones being typed now (saved with the button below).
+  const pagesToday = Math.max(0, todayPages + (clamped > 0 ? clamped - startPage : 0));
   const percent = total ? Math.min(100, Math.round((clamped / total) * 100)) : null;
-  const goalPercent = goal > 0 ? Math.min(100, Math.round((today / goal) * 100)) : 0;
+  const goalPercent = goal > 0 ? Math.min(100, Math.round((pagesToday / goal) * 100)) : 0;
 
   return (
     <ScrollView
@@ -504,7 +508,7 @@ function DoneView({ entry, minutes }: { entry: import('@/types/database').Librar
         )}
 
         <Text variant="caption" style={{ color: C.textMuted, textAlign: 'center' }}>
-          {[t('reading.timer.todayMinutes', { count: today }), t('reading.timer.todayGoal', { percent: goalPercent }), streak > 0 ? t('reading.timer.streakShort', { count: streak }) : null]
+          {[t('reading.timer.todayMinutes', { count: today }), audio ? null : t('reading.timer.todayGoal', { percent: goalPercent }), streak > 0 ? t('reading.timer.streakShort', { count: streak }) : null]
             .filter(Boolean)
             .join(' · ')}
         </Text>

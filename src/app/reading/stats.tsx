@@ -617,6 +617,7 @@ function StreakGoalTile({ streak, period, start, end, pagesLog }: {
   const { t } = useI18n();
   const log = useMinutesLog();
   const goal = useDailyGoal();
+  const pagesByDay = useMemo(() => new Map(pagesLog.map((entry) => [entry.date.slice(0, 10), entry.pages])), [pagesLog]);
 
   const readDates = useMemo(() => new Set(pagesLog.filter((entry) => entry.pages > 0).map((entry) => entry.date.slice(0, 10))), [pagesLog]);
   const today = new Date();
@@ -630,12 +631,12 @@ function StreakGoalTile({ streak, period, start, end, pagesLog }: {
   const cursor = new Date(first);
   let goalDays = 0;
   if (period === 'all') {
-    for (const [key, minutes] of Object.entries(log)) if (minutes >= goal) goalDays += 1;
+    for (const pages of pagesByDay.values()) if (pages >= goal) goalDays += 1;
   } else {
     while (cursor <= last) {
       const key = dayKey(cursor);
       const minutes = log[key] ?? 0;
-      const state = minutes >= goal ? 2 : minutes > 0 || readDates.has(key) ? 1 : 0;
+      const state = (pagesByDay.get(key) ?? 0) >= goal ? 2 : minutes > 0 || readDates.has(key) ? 1 : 0;
       if (state === 2) goalDays += 1;
       days.push({ key, state });
       cursor.setDate(cursor.getDate() + 1);

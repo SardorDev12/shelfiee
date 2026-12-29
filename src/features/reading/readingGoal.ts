@@ -1,12 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
-import { clampGoal, DAILY_GOAL_MINUTES } from './readingMinutesCalc';
+import { clampGoal, DAILY_GOAL_PAGES } from './readingMinutesCalc';
 
-/** The reader's own daily reading goal in minutes, kept on this device. */
-const STORAGE_KEY = 'reading.goal';
+/** The reader's own daily reading goal in pages, kept on this device. */
+const STORAGE_KEY = 'reading.goalPages';
 
-let goal = DAILY_GOAL_MINUTES;
+let goal = DAILY_GOAL_PAGES;
 let touched = false;
 // Whether it is known yet if a goal was chosen: this device's copy has been read, and either it holds one
 // or the database has been asked (or the answer is taking too long, e.g. offline).
@@ -43,10 +43,10 @@ export function markRemoteChecked() {
   emit();
 }
 
-let observer: ((minutes: number) => void) | null = null;
+let observer: ((pages: number) => void) | null = null;
 
 /** Told when this device's person changes the goal, so the sync can send it on. */
-export function setGoalObserver(next: ((minutes: number) => void) | null) {
+export function setGoalObserver(next: ((pages: number) => void) | null) {
   observer = next;
 }
 
@@ -69,9 +69,9 @@ export function hasChosenGoal(): boolean {
 }
 
 /** Takes the goal from another device without reporting it back. */
-export function applyRemoteGoal(minutes: number) {
+export function applyRemoteGoal(pages: number) {
   touched = true;
-  goal = clampGoal(minutes);
+  goal = clampGoal(pages);
   emit();
   writeLocal();
 }
@@ -83,9 +83,9 @@ function writeLocal() {
     .catch(() => {});
 }
 
-export function setDailyGoal(minutes: number) {
+export function setDailyGoal(pages: number) {
   touched = true;
-  goal = clampGoal(minutes);
+  goal = clampGoal(pages);
   emit();
   // Memory, this device and the database are all updated together; the old copy on the device is cleared first.
   writeLocal();
@@ -103,7 +103,7 @@ export function useDailyGoal(): number {
       return () => listeners.delete(listener);
     },
     () => goal,
-    () => DAILY_GOAL_MINUTES
+    () => DAILY_GOAL_PAGES
   );
 }
 
