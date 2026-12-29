@@ -50,31 +50,51 @@ const clean = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 120);
 const line = (book: Book) =>
   `${clean(book.title)} by ${clean((book.authors ?? []).join(', ') || 'unknown')}${book.page_count ? `, ${book.page_count} pages` : ''}`;
 
+type GeminiRequest = { contents: unknown; generationConfig: Record<string, unknown> };
+
+/**
+ * One call with thinking turned down to the minimum, which answers much sooner.
+ * A model that rejects that setting answers 400, so it is asked again without.
+ */
+async function ask(model: string, request: GeminiRequest): Promise<Response> {
+  const send = (generationConfig: Record<string, unknown>) =>
+    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+      signal: AbortSignal.timeout(20_000),
+      body: JSON.stringify({ contents: request.contents, generationConfig }),
+    });
+
+  const response = await send({ ...request.generationConfig, thinkingConfig: { thinkingLevel: 'minimal' } });
+  if (response.status !== 400) return response;
+  console.warn(`Gemini 400 (${model}), retrying without thinkingLevel: ${(await response.text()).slice(0, 300)}`);
+  return send(request.generationConfig);
+}
+
 /**
  * Main model, main model again if it was busy, then the lighter one. A model
  * that is too slow to answer is not asked twice: the lighter one goes next.
  */
-async function generate(body: string): Promise<Response> {
+async function generate(request: GeminiRequest): Promise<Response> {
   const attempts = [GEMINI_MODEL, GEMINI_MODEL, GEMINI_FALLBACK_MODEL];
   let failure = '';
   for (let index = 0; index < attempts.length; index += 1) {
     const model = attempts[index]!;
     if (index === 1) await new Promise((resolve) => setTimeout(resolve, 1500));
     let response: Response;
+    const started = Date.now();
     try {
-      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-        signal: AbortSignal.timeout(20_000),
-        body,
-      });
+      response = await ask(model, request);
     } catch (error) {
       failure = `Gemini no answer (${model}): ${String(error)}`;
       console.warn(failure);
       if (index === 0) index = 1; // skip the second try of the same slow model
       continue;
     }
-    if (response.ok) return response;
+    if (response.ok) {
+      console.log(`Gemini answered (${model}) in ${Date.now() - started} ms`);
+      return response;
+    }
     failure = `Gemini ${response.status} (${model}): ${(await response.text()).slice(0, 300)}`;
     console.warn(failure);
     if (!BUSY.includes(response.status)) break;
@@ -149,22 +169,20 @@ Deno.serve(async (request) => {
   ].join('\n');
 
   try {
-    const response = await generate(
-      JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              pick: { type: 'INTEGER' },
-              reason: { type: 'STRING' },
-            },
-            required: ['pick', 'reason'],
+    const response = await generate({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: 'OBJECT',
+          properties: {
+            pick: { type: 'INTEGER' },
+            reason: { type: 'STRING' },
           },
+          required: ['pick', 'reason'],
         },
-      })
-    );
+      },
+    });
 
     const result = await response.json();
     const text = result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? '').join('') ?? '';
