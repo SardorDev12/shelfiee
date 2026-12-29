@@ -102,11 +102,16 @@ export function useKeyboardOverlap(box: RefObject<unknown>): number {
   return Platform.OS === 'web' ? overlap : windowHeight;
 }
 
+/** iPhone and iPad browsers (an iPad says it is a Mac, but a Mac has no touch screen). */
+function isAppleTouch(): boolean {
+  return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
 /**
  * Whether a text field has the keyboard up, for placing a dialog right above the keyboard. Unlike
  * useKeyboardHeight() this also works where the height cannot be measured: the iPhone home-screen app
  * and iOS shrink the window themselves, so the height reads 0 while the keyboard is open. The phone
- * apps listen to the keyboard; the web follows which element has focus.
+ * apps listen to the keyboard; iPhone and iPad browsers follow which element has focus.
  */
 export function useKeyboardOpen(): boolean {
   const height = useKeyboardHeight();
@@ -121,7 +126,9 @@ export function useKeyboardOpen(): boolean {
         hide.remove();
       };
     }
-    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    // Other web browsers report the keyboard's height (below), so a focused field alone moves nothing:
+    // on a computer there is no keyboard to sit on.
+    if (Platform.OS === 'web' && typeof document !== 'undefined' && isAppleTouch()) {
       const isField = (node: EventTarget | null) => {
         const element = node as HTMLElement | null;
         return Boolean(element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.isContentEditable));

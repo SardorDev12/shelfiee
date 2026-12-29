@@ -39,6 +39,9 @@ export function Sheet({ visible, onClose, title, children, maxHeightRatio = 0.85
   const keyboardHeight = useKeyboardHeight();
   // With the keyboard up the dialog sits right on top of it instead of floating in the middle of what is left.
   const keyboardOpen = useKeyboardOpen();
+  // The web's window height already shrinks for the keyboard, so subtracting the keyboard from it as well
+  // squashed the dialog; start from the full layout height there.
+  const fullHeight = Platform.OS === 'web' && typeof window !== 'undefined' ? window.innerHeight : height;
   const ownScrollRef = useRef<ScrollView>(null);
   const resolvedScrollRef = scrollRef ?? ownScrollRef;
 
@@ -72,7 +75,7 @@ export function Sheet({ visible, onClose, title, children, maxHeightRatio = 0.85
           style={{
             backgroundColor: theme.layer.floating,
             width: Math.min(460, width - 32),
-            maxHeight: (height - keyboardHeight - 32) * maxHeightRatio,
+            maxHeight: (fullHeight - keyboardHeight - 32) * maxHeightRatio,
             paddingTop: title ? 0 : theme.spacing.lg,
             borderRadius: theme.radius.xl,
             ...theme.shadow.raised,
