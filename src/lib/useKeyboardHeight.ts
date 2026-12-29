@@ -126,13 +126,37 @@ export function useKeyboardOpen(): boolean {
         const element = node as HTMLElement | null;
         return Boolean(element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.isContentEditable));
       };
-      const onIn = (event: FocusEvent) => setOpen(isField(event.target));
-      const onOut = () => setOpen(false);
+      // Leaving a field is reported late, after the tap or click that caused it: a dialog that moved
+      // back right away would pull the button out from under the finger, and nothing would happen.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let pointerDown = false;
+      const closeSoon = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => (pointerDown ? closeSoon() : setOpen(false)), 250);
+      };
+      const onIn = (event: FocusEvent) => {
+        if (!isField(event.target)) return;
+        clearTimeout(timer);
+        setOpen(true);
+      };
+      const onDown = () => {
+        pointerDown = true;
+      };
+      const onUp = () => {
+        pointerDown = false;
+      };
       document.addEventListener('focusin', onIn);
-      document.addEventListener('focusout', onOut);
+      document.addEventListener('focusout', closeSoon);
+      document.addEventListener('pointerdown', onDown, true);
+      document.addEventListener('pointerup', onUp, true);
+      document.addEventListener('pointercancel', onUp, true);
       return () => {
+        clearTimeout(timer);
         document.removeEventListener('focusin', onIn);
-        document.removeEventListener('focusout', onOut);
+        document.removeEventListener('focusout', closeSoon);
+        document.removeEventListener('pointerdown', onDown, true);
+        document.removeEventListener('pointerup', onUp, true);
+        document.removeEventListener('pointercancel', onUp, true);
       };
     }
     return undefined;
