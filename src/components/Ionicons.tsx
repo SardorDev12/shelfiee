@@ -1,4 +1,6 @@
 import createIconSet from '@expo/vector-icons/createIconSet';
+import { FontDisplay } from 'expo-font';
+import { Platform } from 'react-native';
 
 import { ioniconsGlyphs } from './ioniconsGlyphs';
 
@@ -12,6 +14,10 @@ import { ioniconsGlyphs } from './ioniconsGlyphs';
  * `python3 scripts/build-icon-font.py` after using a new icon.
  */
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const Ionicons = createIconSet(ioniconsGlyphs, 'ionicons-subset', require('../../assets/fonts/ionicons-subset.ttf'));
+const file = require('../../assets/fonts/ionicons-subset.ttf');
+// Web: keep an icon's place blank until the font arrives. There is no fallback font for icons, and
+// without a stated display Chrome warns that it is using one on a slow network.
+const font = Platform.OS === 'web' ? { uri: file, display: FontDisplay.BLOCK } : file;
+const Ionicons = createIconSet(ioniconsGlyphs, 'ionicons-subset', font);
 
 export default Ionicons;
