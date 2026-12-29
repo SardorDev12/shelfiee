@@ -25,7 +25,7 @@ export type PickReason =
 
 export type SmartPick = { entry: LibraryEntry; reason: PickReason };
 
-/** Only stars a reader clearly liked; the default rating (1) says nothing. */
+/** Only stars a reader clearly liked. */
 const LIKED = 4;
 
 const key = (author: string) => author.trim().toLocaleLowerCase();

@@ -27,7 +27,6 @@ import {
   TextField,
   Toggle,
 } from '@/components/ui';
-import { DEFAULT_RATING } from '@/components/ui/Rating';
 import { celebrateFinish } from '@/features/reading/celebration';
 import { useBookMinutes } from '@/features/reading/readingMinutes';
 import { splitMinutes } from '@/features/reading/readingMinutesCalc';
@@ -466,7 +465,7 @@ export default function BookDetailScreen() {
                 </Pressable>
               }
             />
-            <Rating value={entry.rating ?? DEFAULT_RATING} onChange={(value) => patchProgress({ rating: value ?? DEFAULT_RATING })} size={28} required />
+            <Rating value={entry.rating} onChange={(value) => patchProgress({ rating: value })} size={28} />
             {entry.review ? (
               <Text variant="body" style={{ marginTop: theme.spacing.sm }}>
                 {entry.review}
@@ -872,10 +871,9 @@ function ReviewSheet({
   const theme = useTheme();
   const { t } = useI18n();
 
-  // A finished book always has a rating; DEFAULT_RATING until the reader picks one.
-  const [rating, setRating] = useState(initialRating ?? DEFAULT_RATING);
+  const [rating, setRating] = useState(initialRating);
   useEffect(() => {
-    if (visible) setRating(initialRating ?? DEFAULT_RATING);
+    if (visible) setRating(initialRating);
   }, [visible, initialRating]);
   const [review, setReview] = useState(initialReview ?? '');
 
@@ -886,7 +884,7 @@ function ReviewSheet({
           <Text variant="label" color="textMuted">
             {t('book.rating')}
           </Text>
-          <Rating value={rating} onChange={(value) => setRating(value ?? DEFAULT_RATING)} required />
+          <Rating value={rating} onChange={setRating} />
         </View>
 
         <TextField

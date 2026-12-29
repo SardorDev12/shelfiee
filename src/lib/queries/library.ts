@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { BookCandidate } from '@/lib/books/metadata';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { progressRow } from '@/lib/progressRow';
 import { foldForSearch } from '@/lib/format';
 import { storagePathFromPublicUrl } from '@/lib/images';
 import { matchesPlannedYear, type PlannedYearFilter } from '@/lib/plannedYear';
@@ -337,7 +338,7 @@ export function useUpdateReadingProgress() {
         Promise.resolve(
           supabase
             .from('reading_progress')
-            .upsert({ user_book_id: userBookId, user_id: user.id, ...patch }, { onConflict: 'user_book_id,user_id' })
+            .upsert({ user_book_id: userBookId, user_id: user.id, ...progressRow(patch) }, { onConflict: 'user_book_id,user_id' })
         ),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Save timed out')), 20_000)),
       ]);

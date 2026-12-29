@@ -3,20 +3,15 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
-/** What a finished book gets until the reader picks a rating (matches 0057). */
-export const DEFAULT_RATING = 1;
-
 export type RatingProps = {
   value: number | null;
   onChange?: (value: number | null) => void;
   size?: number;
   /** Display-only — no press targets, tighter spacing. */
   readOnly?: boolean;
-  /** A rating that cannot be cleared: tapping the current star keeps it. */
-  required?: boolean;
 };
 
-export function Rating({ value, onChange, size = 28, readOnly = false, required = false }: RatingProps) {
+export function Rating({ value, onChange, size = 28, readOnly = false }: RatingProps) {
   const theme = useTheme();
   const stars = [1, 2, 3, 4, 5];
 
@@ -36,7 +31,7 @@ export function Rating({ value, onChange, size = 28, readOnly = false, required 
             key={star}
             // Tapping the current rating clears it, so a misplaced tap is undoable
             // without hunting for a separate "remove rating" control.
-            onPress={() => onChange(value === star && !required ? null : star)}
+            onPress={() => onChange(value === star ? null : star)}
             hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel={`${star}`}
